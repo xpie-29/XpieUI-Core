@@ -20,6 +20,7 @@ Anything about fish, fishing sessions, records, lures, tackle, recipes or the co
 - **Native art first.** Use Blizzard's textures, atlases and templates (for example `ProfessionsRankBarTemplate`, dialog and window frames). Ship custom art only when the game has nothing that fits, and make it match Blizzard's style.
 - **Native settings only.** Options > AddOns, using Blizzard's own controls.
 - **Beside, not over.** XpieUI runs beside native systems and never overrides or competes with them.
+- **No XpieUI in the game itself.** A player should feel the features were always in the game. The only places a player learns XpieUI is installed are the AddOns list and Options > AddOns. Everywhere else in game, no player-visible text names XpieUI or an addon, or gives addon-style instructions: no frame titles, tooltip lines or headers, chat prefixes or messages, "click to…" hints or other labels that give it away. Word every string the way Blizzard would word it for a native feature.
 
 When choosing between "looks better" and "looks like Blizzard", choose Blizzard.
 
@@ -287,6 +288,7 @@ There is one branch and PR per step in **each** repo. Note whether each step nee
 - New shared code is built in Core in the same PR cycle as the addon that needs it (decision 5).
 - Settings use Blizzard's Settings API only, with no custom settings windows.
 - Make it look like Blizzard made it (§1): no third-party libraries, no packaged fonts, text through `XpieUI_Font_*` font objects, and Blizzard textures, atlases and templates first.
+- No XpieUI in the game itself (§1): outside the AddOns list and Options > AddOns, no player-visible string names XpieUI or an addon or gives addon-style instructions (titles, tooltip lines, chat prefixes, "click to…" hints).
 - Find Core by sibling path (§11): never copy Core files into another repo.
 - Combat safety: binding and protected-frame changes go through `XpieUI:RunOutOfCombat`.
 - Respect secret values: use `IsSecret` before comparing or formatting combat-sensitive values.

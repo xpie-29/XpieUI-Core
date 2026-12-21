@@ -8,6 +8,11 @@ first consumer.
   Locked decisions are in §2. Don't reopen them without asking Jeremy.
 - **It should look like Blizzard made it:** no third-party libraries, no packaged fonts, Blizzard's own
   Settings API and art first.
+- **No XpieUI in the game itself:** a player should feel the features were always part of the game. The
+  only places a player learns XpieUI is installed are the AddOns list and Options > AddOns. Nowhere else
+  in game shows "XpieUI", an addon's name, or addon instructions: no frame titles, tooltip lines or
+  headers, chat prefixes or messages, "click to…" hints or other labels that give it away. Word every
+  string the way Blizzard would word it for a native feature. Applies to every XpieUI addon (design doc §1).
 - Globals: `XpieUI` and `XpieUI_CoreDB` only. Addons use Core through `XpieUI:NewAddon`, `XpieUI:Lib`,
   `XpieUI:GetAddon` and messages.
 - Shared code is built here in the same PR cycle as the addon that needs it. It is never copied into an addon first.
