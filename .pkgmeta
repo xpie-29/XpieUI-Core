@@ -1,0 +1,15 @@
+# BigWigs packager config. The addon folder sits one level down, like Fishing For Fun.
+# Not yet dry-run.
+package-as: XpieUI-Core
+
+move-folders:
+  XpieUI-Core/XpieUI-Core: XpieUI-Core
+
+# Paths are working-copy paths from the repo root. Dotfiles are always excluded.
+ignore:
+  - docs
+  - tools
+  - tests
+  - references
+  - CLAUDE.md
+  - CHANGELOG.md

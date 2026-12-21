@@ -1,0 +1,21 @@
+## Interface: 120107
+## Title: XpieUI: Core
+## Notes: Shared libraries, settings, look and data for the XpieUI addon family.
+## Author: Xpie
+## Version: @project-version@
+## SavedVariables: XpieUI_CoreDB
+## X-XpieUI-API: 1
+
+Init.lua
+Libs\Locale.lua
+Locales\enUS.lua
+Libs\Addon.lua
+Libs\DB.lua
+Libs\Slash.lua
+Libs\Settings.lua
+Libs\Format.lua
+Libs\ItemCache.lua
+Libs\Keys.lua
+Libs\Style.lua
+
+Core.lua

@@ -1,0 +1,5 @@
+## Interface: 120107
+## Title: XpieUI: Too New
+## Dependencies: XpieUI-Core
+
+TooNew.lua

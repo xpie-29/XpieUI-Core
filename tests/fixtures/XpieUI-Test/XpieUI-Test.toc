@@ -1,0 +1,7 @@
+## Interface: 120107
+## Title: XpieUI: Test
+## Dependencies: XpieUI-Core
+## SavedVariables: XpieTest_DB
+## SavedVariablesPerCharacter: XpieTest_CharDB
+
+Test.lua

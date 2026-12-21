@@ -1,6 +1,6 @@
 # XpieUI: Core (Retail) — Architecture & Claude Code Handoff
 
-**Status:** v0.3, 2026-12-21. This version merges the Core design with the Fishing For Fun handoff (`XPIEUI-CORE.md`) and settles all open decisions · **Owner:** Jeremy
+**Status:** v0.4, 2026-12-21. Step 1 is built on the Core side (§12 lists where the code differs from this plan). v0.3 merged the Core design with the Fishing For Fun handoff (`XPIEUI-CORE.md`) and settled all open decisions · **Owner:** Jeremy
 **Core repo:** `C:\Users\xanec\Documents\Projects\XpieUI-Core` · **First consumer:** `XpieUI-FishingForFun` (branch `phase-2-classic-journal`)
 
 > **What changed from v0.1:** Ace3 is dropped. Fishing For Fun already has a working addon object, message bus, saved-data helper and native Settings helpers. Core **promotes those** into family libraries instead of replacing them with Ace3. Settings use Blizzard's own Settings API only. The decisions from 2026-12-21 are locked in §2.
@@ -163,7 +163,7 @@ XpieUI-FishingForFun loads    NewAddon → its ADDON_LOADED → defaults + migra
 PLAYER_LOGIN                  Core registers the XpieUI category; addons attach their pages under it
 ```
 
-> **Claude Code:** Confirm that the Settings category can safely be registered at `PLAYER_LOGIN` with subcategories added afterwards. If it can't, Core exposes `XpieUI.Settings:GetRoot()` and creates the root as early as needed. Check against the 12.1.7 `Blizzard_Settings_Shared` source the FFF review already used.
+> **Checked (2026-12-21, `Blizzard_Settings_Shared` at 12.1.7 build 71138):** Adding a subcategory only appends to its parent's list. The AddOns sidebar is rebuilt when a top-level category is registered, not when a page is added, so a page added after registration may not appear until something else rebuilds the list. Core therefore creates the XpieUI root lazily through `XpieUI.Settings:GetRoot()`, addons add their pages at their own `ADDON_LOADED` (`DB_READY`), and Core calls `Settings.RegisterAddOnCategory(root)` once at `PLAYER_LOGIN`, after every addon that loads at login. A load-on-demand addon can still attach a page later.
 
 ---
 
@@ -310,3 +310,23 @@ All XpieUI repos sit side by side in `C:\Users\xanec\Documents\Projects\`. Every
 **Step 1 task for Claude Code:** Add `tools/core-path.ps1` (plus a Lua equivalent if the test runner needs one) to Core. Update FFF's test runner and build scripts to use it, and delete FFF's copies of the harness, wago fetch and CSV reader.
 
 No decisions are open right now.
+
+---
+
+## 12. Step 1 as built (Core side, 2026-12-21)
+
+Everything in §4–§8 is built and tested (`luajit tests/test.lua`). Where the code differs from or adds to the plan:
+
+- **`NewAddon` needs `folder`.** Pass `folder = ADDON_NAME` (from `local ADDON_NAME = ...`) so Core can match the addon's own `ADDON_LOADED`. It also takes `charVariables`, `charDefaults`, `charSchema` and `charMigrations` for per-character data (FFF's `XpieFFF_CharDB`), plus an explicit `schema` (the default is the highest migration number).
+- **Slash handler:** define `addon:OnSlash(msg)`. Without it, `/xui <slash>` opens the addon's settings page. Core's own words are `/xui` (opens the XpieUI page), `/xui list` and `/xui debug`. They only match exactly, so they never hide an addon name.
+- **The schema version lives in each table as `schemaVersion`**, as FFF stores it today, so FFF's saved data carries over unchanged. `XpieUI_CoreDB` uses it too (not `schema` as §7.1 shows).
+- **Messages:** an addon's local messages keep their names (`DB_READY`, `ADDON_LOADED` for other addons). `ItemCache` sends `core.ITEMS_LOADED` (a batched list of item IDs, 0.2 s) in place of FFF's per-item `ITEM_INFO_RECEIVED`. `Settings` variables are named `XPIEUI_<ID>_<NAME>` (FFF's were `XPIEFFF_<NAME>`).
+- **Addon font sizes:** `Style:CreateFont(name, role, getOffset)` makes an addon's own font object that follows the family face and size plus the addon's offset. FFF's three log fonts become three of these. Call `Style:Refresh()` after the addon's own size setting changes.
+- **Fonts on non-Latin clients:** the Font dropdown offers only *Game default* there, and a saved Latin face is ignored, so the right glyphs always show. Still to confirm in game: the exact `Fonts\` file list (Friz Quadrata, Arial Narrow, Morpheus, Skurri).
+- **Settings search:** Blizzard's search reads only two levels of pages. Controls on FFF's third-level pages (XpieUI > Fishing For Fun > Fishing Log) won't show up in Settings search.
+- **Keys:** `Keys:SetOverrides(owner, list)` replaces an owner's override bindings out of combat. `XpieUI:RunOutOfCombat(fn, tag)` takes an optional tag, and a newer call with the same tag replaces a queued one.
+- **The family "Family" list on the XpieUI page (§8) is not built.** Blizzard has no plain-text row initializer, and `/xui list` covers it for now.
+- **Tools:** `tools/link-addons.ps1` now links any `XpieUI-*` folder that has a matching TOC, and it takes `-Repo`, so every repo can use Core's copy. `fetch-wago.ps1` takes `-Repo` and `-Tables`. `tools/csv/csv.lua` is the shared reader (`CSV.Read(path, keep)`).
+- **Harness:** `H.Load({ { dir = ... }, ... })` loads Core and then each addon by its TOC, sending `ADDON_LOADED` per addon, then `PLAYER_LOGIN` and `PLAYER_ENTERING_WORLD`. `H.Event` reaches every frame registered for the event. FFF-only helpers (`H.Cast`, `H.Reel`, the cast button, the log-shown flag) move into FFF's test file, and `H.frameHooks[frameName]` covers the log flag.
+
+**Next (FFF side of step 1):** add `## Dependencies: XpieUI-Core`, switch `Core.lua` to `XpieUI:NewAddon`, move `Database.lua`'s defaults and migrations into the `NewAddon` options, build `Options.lua` on `Settings`, delete `Libs/XpieUI_Slash.lua` and the moved tools, and point the test runner at Core's harness.
