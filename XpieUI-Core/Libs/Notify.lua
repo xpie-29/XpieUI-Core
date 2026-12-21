@@ -5,7 +5,8 @@
 --                                          -- own notices (UIErrorsFrame)
 --   Notify.System(L["You stopped fishing. ..."])  -- a line in chat in the system message color,
 --                                          -- like "You are now Away" (ChatTypeInfo.SYSTEM)
--- Debug output and replies to a slash command are the addon's own business (addon:Print, addon:Debug).
+-- Replies to a slash command go through addon:Print, which is Notify.System too (no prefix, Addon v3).
+-- Debug output (addon:Debug, XpieUI.Warn) is the only chat that may name an addon: the player turns it on.
 local Notify = {}
 
 function Notify.Alert(text)

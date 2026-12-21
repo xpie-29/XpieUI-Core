@@ -11,7 +11,7 @@
 --     charDefaults = CHAR_DEFAULTS, charSchema = 2, charMigrations = CHAR_MIGRATIONS,
 --     slash          = "fff",               -- optional: /xui fff
 --   })
---   if not FFF then return end              -- Core too old: one chat line printed, addon stays off
+--   if not FFF then return end              -- Core too old: addon stays off (a debug line says why)
 --
 -- "Too old" is an API below `needs`, or any lib in `libs` missing or below its version (Addon v2;
 -- a core before that ignores `libs`). Each of the addon's files then stops too: `if not ns.FFF then
@@ -85,8 +85,10 @@ function AddonMixin:UnregisterEvent(event)
 	self.eventFrame:UnregisterEvent(event)
 end
 
+-- A chat line in the game's system-message colour, with no addon name (design doc §1: nothing on
+-- screen names XpieUI outside the AddOns list and Options > AddOns). Word it like a native message.
 function AddonMixin:Print(...)
-	print("|cff33ccff" .. self.title .. "|r:", ...)
+	XpieUI.Say(...)
 end
 
 -- Prints when the family debug switch (XpieUI page) or this addon's own debugMode is on.
@@ -102,10 +104,6 @@ AddonMixin.IsSecret = XpieUI.IsSecret
 -- Opens this addon's settings page, or one of its subpages registered with Settings:RegisterSubpage.
 function AddonMixin:OpenSettings(page)
 	XpieUI:Lib("Settings", 1):Open(self, page)
-end
-
-function XpieUI.IsDebug()
-	return type(XpieUI_CoreDB) == "table" and XpieUI_CoreDB.debug == true
 end
 
 local function SetupSavedData(addon, opts)
@@ -131,14 +129,12 @@ end
 
 -- Every lib in `libs` (name -> minimum version) is here at that version or newer. Looked up
 -- directly, not through XpieUI:Lib, so a missing one adds no warning to NewAddon's own line.
-local function HasLibs(core, libs)
+local function HasLibs(id, core, libs)
 	for name, minVersion in pairs(libs or {}) do
 		local entry = core.libs[name]
 		if not entry or entry.version < minVersion then
-			if XpieUI.IsDebug() then
-				XpieUI.Say(("NewAddon: lib %s %d needed, %s installed"):format(
-					name, minVersion, entry and tostring(entry.version) or "none"))
-			end
+			XpieUI.Warn(id, ("NewAddon: lib %s %d needed, %s installed"):format(
+				name, minVersion, entry and tostring(entry.version) or "none"))
 			return false
 		end
 	end
@@ -148,8 +144,8 @@ end
 function XpieUI:NewAddon(id, opts)
 	opts = opts or {}
 	local title = opts.title or id
-	if (opts.needs or 1) > self.API or not HasLibs(self, opts.libs) then
-		XpieUI.Say(L["%s needs a newer XpieUI: Core."]:format(title))
+	if (opts.needs or 1) > self.API or not HasLibs(id, self, opts.libs) then
+		XpieUI.Warn(id, title .. " needs a newer XpieUI: Core.")
 		return nil
 	end
 	assert(type(id) == "string" and id ~= "" and not id:find("[%s%.]"), "XpieUI:NewAddon: id must be a word without dots")
@@ -209,4 +205,4 @@ function XpieUI:NewAddon(id, opts)
 	return addon
 end
 
-XpieUI:RegisterLib("Addon", 2, Addon)
+XpieUI:RegisterLib("Addon", 3, Addon)

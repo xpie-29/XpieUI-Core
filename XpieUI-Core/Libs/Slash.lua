@@ -3,7 +3,7 @@
 --   Slash:Register("fff", "XpieUI: Fishing For Fun", function(msg) ... end)
 -- Typing:
 --   /xui                   opens the XpieUI settings page
---   /xui list              lists the XpieUI addons and their names
+--   /xui list              lists the family addons by name (without "XpieUI: ")
 --   /xui debug             turns the family debug switch on or off
 --   /xui fff               calls fff's handler with ""
 --   /xui fffJournal arg    calls it with "journal arg" (same as /xui fff journal arg)
@@ -23,17 +23,22 @@ function Slash:RegisterCommand(word, handler)
 	self.commands[word:lower()] = handler
 end
 
+-- No "XpieUI" in the list (design doc §1): addon titles lose their "XpieUI: " prefix.
+local function ShortTitle(title)
+	return (tostring(title):gsub("^XpieUI:%s*", ""))
+end
+
 function Slash:List()
-	XpieUI.Say(L["/xui opens the XpieUI settings. Each addon: /xui <addon><command>"])
+	XpieUI.Say(L["/xui opens the settings. Each addon: /xui <addon><command>"])
 	local names = {}
 	for name in pairs(self.modules) do
 		names[#names + 1] = name
 	end
 	table.sort(names)
 	for _, name in ipairs(names) do
-		print(("  /xui %s - %s"):format(name, self.modules[name].title))
+		XpieUI.Say(("  /xui %s - %s"):format(name, ShortTitle(self.modules[name].title)))
 	end
-	print("  /xui debug - " .. L["Turn debug output on or off for every XpieUI addon"])
+	XpieUI.Say("  /xui debug - " .. L["Turn debug output on or off"])
 end
 
 function Slash:Run(msg)

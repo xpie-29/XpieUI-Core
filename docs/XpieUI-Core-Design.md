@@ -173,7 +173,7 @@ PLAYER_LOGIN                  Core registers the XpieUI category; addons attach 
 
 | Lib | Source in FFF today | Notes |
 |---|---|---|
-| `Addon` | `Core.lua` (`RegisterEvent`, `On`, `Fire`, `Print`, `Debug`, `IsSecret`) | Adds the family-wide message prefix. `Debug` reads the family debug switch **or** the addon's own (§7). |
+| `Addon` | `Core.lua` (`RegisterEvent`, `On`, `Fire`, `Print`, `Debug`, `IsSecret`) | Adds the family-wide message prefix. `Print` (v2) has no name prefix and uses the system-message colour (§1). `Debug` reads the family debug switch **or** the addon's own (§7). |
 | `Slash` | `Libs/XpieUI_Slash.lua` (copied into every addon) | Core owns `/xui`. `/xui` alone opens the XpieUI page, and `/xui fff` opens FFF's page. Delete all copies. |
 | `DB` | `Database.lua` (`ApplyDefaults`, `Migrate`) | Takes defaults plus an ordered migration table, and stores a schema version per addon. |
 | `Settings` | `Options.lua` (`Proxy`, `Header`, sliders, dropdowns, checkboxes, color picker wrapper) | Native vertical-layout pages only. Includes `RegisterAddonPage(addon)` and `RegisterSubpage(parent, name)`. |
@@ -229,6 +229,8 @@ Style:ApplyFont(fontString, role, addon?)   -- applies AND tracks for live updat
 ### 7.3 Debug
 
 The family debug switch is on the XpieUI page. `addon:Debug(...)` prints when the family switch **or** that addon's own debug setting is on.
+
+Debug output is the one place chat may name an addon or XpieUI, because the player turns it on in Options > AddOns. Install problems (Core or a lib too old, saved data from a newer version) go only there, through `XpieUI.Warn(tag, ...)`, and never to normal chat (§1).
 
 ---
 
