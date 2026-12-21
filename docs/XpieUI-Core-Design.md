@@ -267,6 +267,7 @@ There is one branch and PR per step in **each** repo. Note whether each step nee
 3. **Collection grid and striped list column**, in the Toy Box style
 4. **Blizzard-tab host:** our own tab on a Blizzard window with an "Opens to" setting (`AddNamedTab`, the `UpdateTabs` hook, waiting for the profession). This took the most debugging, so move it carefully and keep its tests.
 5. **Rank bar** (`ProfessionsRankBarTemplate`, lifted out of BACKGROUND)
+6. **Guide card** (`UI/GuideCard.lua`, after the split): a field-guide page in its own window beside another, on Blizzard's quest parchment (`questbg-*` atlases) with the quest frame's fonts and "Parchment" ink colors. Pages are data: a title, icon, status and headed sections whose lines can be muted. First used for Fishing For Fun's journal cards.
 
 **Step 3: Data** (in `XpieUI-Core/Data/`)
 - **Built:** `Data/Zones.lua` and `Data/SkillLines.lua` from `tools/build-data.lua`, read through `Libs/Map.lua` and `Libs/Professions.lua`. Read-only by design: the libs return values and copies, never the tables, so there's nothing to write to (no proxy tables, which would break `pairs` in the game's Lua 5.1). Tier 4 is Classic for all 13 professions (checked against 12.1.7).

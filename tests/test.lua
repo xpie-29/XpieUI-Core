@@ -541,6 +541,34 @@ local early = ProfessionTab:New({ profession = 356, name = "Second", opensTo = f
 	createPage = function(pf) return CreateFrame("Frame", nil, pf) end })
 check(early.frame == ProfessionsFrame and early.tabID == 3, "a tab made after the window's code loads attaches at once")
 
+-- GuideCard ---------------------------------------------------------------------------------------------
+local GuideCard = XpieUI:Lib("GuideCard", 1)
+local guide = GuideCard:Create("XpieTest_Guide", 320)
+check(guide.template == "ButtonFrameTemplate" and not guide:IsShown(), "guide card: a ButtonFrameTemplate window, hidden until placed")
+local inEsc = false
+for _, n in ipairs(UISpecialFrames) do inEsc = inEsc or n == "XpieTest_Guide" end
+check(inEsc, "guide card: Escape closes it")
+guide:SetPage({
+	title = "Fish", icon = 123, background = "questbg-fishing", status = "Not caught yet.",
+	sections = {
+		{ lines = { "Caught 3 times." } },
+		{ heading = "Personal best", lines = { "2 lb", { text = "By Xpie", muted = true } } },
+	},
+})
+local r = guide.rows
+check(#r == 6 and r[1].text == "Fish" and r[2].text == "Not caught yet." and r[3].text == "Caught 3 times."
+	and r[4].text == "Personal best" and r[5].text == "2 lb" and r[6].text == "By Xpie", "guide card: heading, status, then sections in order")
+check(r[1].fontObject == "QuestTitleFont" and r[4].fontObject == "QuestTitleFont" and r[3].fontObject == "QuestFont"
+	and r[6].fontObject == "QuestFontNormalSmall", "guide card: the quest frame's fonts")
+check(r[1].color[1] == 0 and r[3].color[1] == 0.18 and r[3].color[4] == 1 and r[6].color[4] < 1 and r[2].color[4] < 1,
+	"guide card: parchment title and text colors; status and muted lines lighter")
+check(guide.background == "questbg-fishing", "guide card: the page's parchment")
+guide:Place(CreateFrame("Frame"))
+check(guide:IsShown(), "guide card: Place shows it")
+guide:SetPage({ title = "Recipe", sections = { { lines = { "Cooking" } } } })
+check(#guide.rows == 2 and guide.pool[3].shown == false and guide.pool[6].shown == false and guide.background == "questbg-parchment",
+	"guide card: a shorter page hides the extra lines; default parchment")
+
 -- Map ---------------------------------------------------------------------------------------------------
 local Map = XpieUI:Lib("Map", 1)
 check(Map.GetZoneMapID(469) == 27, "a sub-zone map climbs to its zone (New Tinkertown -> Dun Morogh)")
