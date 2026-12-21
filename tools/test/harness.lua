@@ -400,15 +400,15 @@ _G.IsKeyPressIgnoredForBinding = function(key)
 end
 H.modifiers = ""
 _G.CreateKeyChordStringUsingMetaKeyState = function(key) return H.modifiers .. key end
--- Game messages: H.alerts (UIErrorsFrame, middle of the screen); system chat lines join H.chat with
--- their color, H.chatColors[i].
-H.alerts, H.chatColors = {}, {}
+-- Game messages: H.alerts (UIErrorsFrame, middle of the screen); system chat lines join H.chat and
+-- are also listed, with their color, in H.systemLines ({ text, r, g, b }).
+H.alerts, H.systemLines = {}, {}
 _G.YELLOW_FONT_COLOR = { r = 1, g = 1, b = 0 }
 _G.ChatTypeInfo = { SYSTEM = { r = 1, g = 1, b = 0 } }
 _G.UIErrorsFrame = { AddMessage = function(_, text) H.alerts[#H.alerts + 1] = text end }
 _G.DEFAULT_CHAT_FRAME = { AddMessage = function(_, text, r, g, b)
 	H.chat[#H.chat + 1] = text
-	H.chatColors[#H.chat] = { r, g, b }
+	H.systemLines[#H.systemLines + 1] = { text = text, r = r, g = g, b = b }
 end }
 H.nextCategoryID = 77
 local function NewCategory(name, parent)

@@ -613,11 +613,11 @@ end
 -- Notify --------------------------------------------------------------------------------------------------
 do
 	local Notify = XpieUI:Lib("Notify", 1)
-	H.chat, H.alerts = {}, {}
+	H.chat, H.alerts, H.systemLines = {}, {}, {}
 	Notify.Alert("Fishing mode on.")
 	check(H.alerts[1] == "Fishing mode on." and #H.chat == 0, "Notify.Alert: the middle of the screen, not chat")
 	Notify.System("You stopped fishing.")
-	check(H.chat[1] == "You stopped fishing." and H.chatColors[1][1] == 1 and H.chatColors[1][3] == 0,
+	check(H.chat[1] == "You stopped fishing." and H.systemLines[1].r == 1 and H.systemLines[1].b == 0,
 		"Notify.System: a chat line in the system color, no prefix")
 end
 
