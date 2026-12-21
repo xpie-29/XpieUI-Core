@@ -10,6 +10,7 @@
 --   Style:ApplyFont(fontString, role)            fontString:SetFontObject(XpieUI_Font_<role>)
 --   Style:GetFontObject(role)                    the font object
 --   Style:GetFont(role, extraOffset)             path, size, flags (family face and size + extraOffset)
+--   Style:GetBaseSize(role)                      size of the Blizzard font the role copies (v2)
 --   Style:CreateFont(name, role, getOffset)      an addon's own font object that follows the family
 --                                                font plus getOffset() (an addon's own size setting);
 --                                                call Style:Refresh() after that setting changes
@@ -81,6 +82,13 @@ function Style:GetFont(role, extraOffset)
 	return FacePath(font.face) or base.path, size, base.flags
 end
 
+-- The size of the Blizzard font a role copies, before the family size offset. An addon whose own
+-- setting is a size (not an offset) passes setting - GetBaseSize(role) as CreateFont's offset, so
+-- its slider keeps meaning "this size" and the family offset still applies on top.
+function Style:GetBaseSize(role)
+	return (self.base[role] or self.base.body).size
+end
+
 function Style:GetFontObject(role)
 	return self.objects[role] or self.objects.body
 end
@@ -126,4 +134,4 @@ Style.colors = {
 	value = HIGHLIGHT_FONT_COLOR,
 }
 
-XpieUI:RegisterLib("Style", 1, Style)
+XpieUI:RegisterLib("Style", 2, Style)

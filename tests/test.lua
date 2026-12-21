@@ -229,6 +229,14 @@ H.RunTimers()
 check(#batches == 1 and #batches[1] == 2 and batches[1][1] == 6291, "one batched ITEMS_LOADED with both items")
 local now
 check(ItemCache:Name(6303, function(name) now = name end) == "Raw Slitherskin Mackerel" and now, "cached: at once")
+-- Names asked for with RequestLoadItemDataByID arrive as ITEM_DATA_LOAD_RESULT (a fresh client start).
+local got3
+ItemCache:Name(6291, function(name) got3 = name end)
+cached[6291] = "Raw Brilliant Smallfish"
+batches = {}
+H.Event("ITEM_DATA_LOAD_RESULT", 6291, true)
+H.RunTimers()
+check(got3 == "Raw Brilliant Smallfish" and #batches == 1 and batches[1][1] == 6291, "ITEM_DATA_LOAD_RESULT: callback and ITEMS_LOADED")
 C_Item.GetItemNameByID = realName
 
 -- Keys ---------------------------------------------------------------------------------------------------
@@ -290,8 +298,31 @@ ns = H.Load({ TEST })
 check(#H.settingsOptions.XPIEUI_CORE_FONT_FACE == 1, "koKR: only Game default offered")
 check(XpieUI_Font_body:GetFont() == "Fonts\\FRIZQT__.TTF", "koKR: saved Latin face ignored, game font kept")
 H.locale = "enUS"
+local Style2 = XpieUI:Lib("Style", 2)
+check(Style2 ~= nil, "Style v2")
+check(Style2:GetBaseSize("body") == 12 and Style2:GetBaseSize("header") == 16 and Style2:GetBaseSize("nope") == 12,
+	"base sizes of the Blizzard fonts the roles copy (unknown role: body)")
+local sized = Style2:CreateFont("XpieTest_SizedFont", "header", function() return 18 - Style2:GetBaseSize("header") end)
+check(select(2, sized:GetFont()) == 18 + XpieUI_CoreDB.font.sizeOffset, "a size setting through GetBaseSize: its size, plus the family offset")
 check(Style.colors.header == NORMAL_FONT_COLOR and Style.colors.value == HIGHLIGHT_FONT_COLOR, "Blizzard colors")
 XpieUI_CoreDB.font = { face = "default", sizeOffset = 0 }
+
+-- Harness fakes ------------------------------------------------------------------------------------------
+-- A hidden frame runs its HookScript OnHide too; ProfessionsFrame:SetTab does nothing mid tab change.
+local hooked = CreateFrame("Frame")
+local hid
+hooked:HookScript("OnHide", function() hid = true end)
+hooked:Hide()
+check(hid, "Hide runs a hooked OnHide")
+local pf = H.MakeProfessionsFrame()
+pf:SetTab(1)
+pf.changingTabs = true
+pf:SetTab(3)
+check(pf:GetTab() == 1, "SetTab returns early while changingTabs is set, like Blizzard's")
+pf.changingTabs = nil
+pf:SetTab(3)
+check(pf:GetTab() == 3, "and works again after")
+_G.ProfessionsFrame = nil
 
 -- Locale -------------------------------------------------------------------------------------------------
 local L = XpieUI:Lib("Locale", 1):New()
