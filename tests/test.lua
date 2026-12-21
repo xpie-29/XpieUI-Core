@@ -530,6 +530,44 @@ local early = ProfessionTab:New({ profession = 356, name = "Second", opensTo = f
 	createPage = function(pf) return CreateFrame("Frame", nil, pf) end })
 check(early.frame == ProfessionsFrame and early.tabID == 3, "a tab made after the window's code loads attaches at once")
 
+-- Map ---------------------------------------------------------------------------------------------------
+local Map = XpieUI:Lib("Map", 1)
+check(Map.GetZoneMapID(469) == 27, "a sub-zone map climbs to its zone (New Tinkertown -> Dun Morogh)")
+check(Map.GetZoneMapID(27) == 27 and Map.GetZoneMapID(13) == 13, "a zone or a continent stays itself")
+check(Map.GetZoneMapID(99999) == 99999, "a map the game can't read stays itself")
+check(Map.GetMapName(27) == "Dun Morogh" and Map.GetMapName(99999) == nil and Map.GetMapName(nil) == nil, "map names")
+check(Map.GetZoneExpansion(37) == 0 and Map.GetZoneExpansion(469) == 0, "Elwynn and New Tinkertown (via Dun Morogh): Classic")
+check(Map.GetZoneExpansion(13) == nil and Map.GetZoneExpansion(nil) == nil, "a continent or no map: no expansion")
+_G.EXPANSION_NAME1 = "The Burning Crusade"
+check(Map.ExpansionName(1) == "The Burning Crusade" and Map.ExpansionName(42) == "Expansion 42", "expansion names: the game's, or a fallback")
+_G.EXPANSION_NAME1 = nil
+
+-- Professions -------------------------------------------------------------------------------------------
+local Professions = XpieUI:Lib("Professions", 1)
+check(Professions.FISHING == 356 and Professions.COOKING == 185, "profession IDs")
+check(Professions.SkillLine(356, 0) == 2592 and Professions.SkillLine(356, 11) == 2911, "Classic and Midnight Fishing")
+check(Professions.SkillLine(185, 0) == 2548 and Professions.SkillLine(171, 10) == 2871, "Classic Cooking, Khaz Algar Alchemy")
+check(Professions.SkillLine(356, 99) == nil and Professions.SkillLine(1, 0) == nil and Professions.SkillLine(356, nil) == nil,
+	"no line: nil")
+local fishingLines = Professions.SkillLines(356)
+local lineCount = 0
+for expansion, line in pairs(fishingLines) do
+	lineCount = lineCount + 1
+	check(Professions.SkillLine(356, expansion) == line, "SkillLines matches SkillLine")
+end
+check(lineCount == 12, "12 Fishing lines, Classic to Midnight: " .. lineCount)
+fishingLines[0] = 1
+check(Professions.SkillLine(356, 0) == 2592, "SkillLines is a copy: changing it changes nothing shared")
+check(Professions.ZoneSkillLine(356, 469) == 2592 and Professions.ZoneSkillLine(356, 13) == nil, "the line for a map's zone")
+local profession, expansion = Professions.LineInfo(2876)
+check(profession == 356 and expansion == 10, "Khaz Algar Fishing: Fishing, expansion 10")
+check(Professions.LineInfo(356) == nil and Professions.LineInfo(981) == nil, "the base line or another child: not an expansion line")
+local professionCount = 0
+for _, id in ipairs({ 164, 165, 171, 182, 185, 186, 197, 202, 333, 356, 393, 755, 773 }) do
+	if next(Professions.SkillLines(id)) then professionCount = professionCount + 1 end
+end
+check(professionCount == 13, "all 13 professions have their lines")
+
 -- Harness fakes ------------------------------------------------------------------------------------------
 -- A hidden frame runs its HookScript OnHide too; ProfessionsFrame:SetTab does nothing mid tab change.
 local hooked = CreateFrame("Frame")
