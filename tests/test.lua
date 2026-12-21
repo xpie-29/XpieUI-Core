@@ -22,12 +22,16 @@ check(XpieUI.version == "dev", "unpackaged version reads dev")
 for _, name in ipairs({ "Locale", "Addon", "DB", "Slash", "Settings", "Format", "ItemCache", "Keys", "Style" }) do
 	check(XpieUI:Lib(name, 1) ~= nil, "lib " .. name .. " v1 registered")
 end
+-- Nothing names XpieUI on screen (design doc §1): install problems go to debug output only.
 H.chat = {}
 check(XpieUI:Lib("Format", 2) == nil, "too-old lib returns nil")
-check(chatHas("library Format 2 is needed"), "and warns")
+check(#H.chat == 0, "debug off: no chat line")
+XpieUI_CoreDB.debug = true
+check(XpieUI:Lib("Format", 3) == nil and chatHas("library Format 3 is needed"), "debug on: warns")
 local warnings = #H.chat
-XpieUI:Lib("Format", 2)
+XpieUI:Lib("Format", 3)
 check(#H.chat == warnings, "the warning prints once")
+XpieUI_CoreDB.debug = false
 check(XpieUI:Lib("Nope", 1) == nil, "unknown lib is nil")
 check(XpieUI:RegisterLib("Format", 1, {}) == XpieUI:Lib("Format", 1), "re-registering the same version keeps the first")
 
@@ -60,8 +64,10 @@ check(T.seen.localPing == nil, "another addon's local message doesn't leak")
 
 -- Print and Debug
 H.chat = {}
-T:Print("hello")
-check(H.LastChat():find("XpieUI: Test", 1, true) and H.LastChat():find("hello", 1, true), "Print uses the title")
+T:Print("hello", 3)
+check(H.LastChat() == "hello 3", "Print: no addon name or XpieUI prefix")
+local color = H.systemLines[#H.systemLines]
+check(color and color.text == "hello 3" and color.r == 1 and color.g == 1 and color.b == 0, "Print: a system line (Notify.System)")
 T:Debug("hidden")
 check(#H.chat == 1, "debug off: nothing")
 T.debugMode = true
@@ -81,22 +87,31 @@ _G.issecretvalue = function(v) return v == "secret" end
 check(T.IsSecret("secret") == true, "IsSecret with the game's issecretvalue")
 _G.issecretvalue = nil
 
--- Too-new addon: one chat line, stays off; the others are fine
+-- Too-new addon: stays off with no chat line (a debug line when debug is on); the others are fine
 H.chat = {}
 local ns2 = H.Load({ TOONEW, TEST })
 check(ns2["XpieUI-TooNew"].off and not ns2["XpieUI-TooNew"].on, "addon needing a newer API stays off")
-check(chatHas("XpieUI: Too New needs a newer XpieUI: Core."), "with one chat line")
+check(#H.chat == 0, "debug off: no chat line")
+H.chat = {}
+XpieUI_CoreDB = { debug = true }
+ns2 = H.Load({ TOONEW, TEST })
+check(chatHas("toonew debug:") and chatHas("needs a newer XpieUI: Core."), "debug on: one debug line")
+XpieUI_CoreDB = nil
 check(XpieUI:GetAddon("toonew") == nil and ns2["XpieUI-Test"].T, "not registered; the next addon still loads")
 
--- Missing or too-old libs: the same one chat line, stays off, and later files stop quietly
+-- Missing or too-old libs: stays off with no chat line (debug lines when debug is on), later files stop quietly
 H.chat = {}
 local ns3 = H.Load({ OLDLIBS, TEST })
 check(ns3["XpieUI-OldLibs"].off and not ns3["XpieUI-OldLibs"].on, "addon needing a missing or newer lib stays off")
-check(chatHas("XpieUI: Old Libs needs a newer XpieUI: Core."), "with one chat line")
-check(#H.chat == 1, "and nothing else in chat (no per-lib warnings)")
+check(#H.chat == 0, "debug off: nothing in chat")
+XpieUI_CoreDB = { debug = true }
+ns3 = H.Load({ OLDLIBS, TEST })
+check(chatHas("oldlibs debug:") and chatHas("needs a newer XpieUI: Core.") and chatHas("NewAddon: lib"),
+	"debug on: debug lines say which lib")
+XpieUI_CoreDB = nil
 check(ns3["XpieUI-OldLibs"].laterRan == nil, "its later files stop before looking up a lib")
 check(XpieUI:GetAddon("oldlibs") == nil and ns3["XpieUI-Test"].T, "not registered; an addon whose libs are all here loads")
-check(XpieUI:Lib("Addon", 2) ~= nil, "Addon v2 (NewAddon checks libs)")
+check(XpieUI:Lib("Addon", 3) ~= nil, "Addon v3 (NewAddon checks libs; Print has no prefix)")
 
 -- DB: migrations, newer data, defaults never overwrite ------------------------------------------------
 XpieTest_DB = { schemaVersion = 1, oldName = 16, list = { 1, 2 } }
@@ -114,7 +129,13 @@ ns = H.Load({ TEST })
 T = ns["XpieUI-Test"].T
 check(not T.dbWritable, "data from a newer schema: not writable")
 check(XpieTest_DB.schemaVersion == 9 and XpieTest_DB.settings.nested == nil, "and left untouched")
-check(chatHas("newer version of the addon"), "with a chat line")
+check(#H.chat == 0, "debug off: no chat line")
+H.chat = {}
+XpieUI_CoreDB = { debug = true }
+XpieTest_DB = { schemaVersion = 9 }
+H.Load({ TEST })
+check(chatHas("test debug:") and chatHas("XpieTest_DB (account) is from a newer version"), "debug on: a debug line")
+XpieUI_CoreDB = nil
 XpieTest_DB = nil
 
 local DB = XpieUI:Lib("DB", 1)
@@ -133,10 +154,13 @@ H.Xui("TEST log")
 check(T.seen.slash == "log", "/xui TEST log: case-insensitive, spaced form")
 H.chat = {}
 H.Xui("nothing")
-check(chatHas("/xui test - XpieUI: Test"), "unknown name lists the addons")
+check(chatHas("/xui test - Test"), "unknown name lists the addons")
 H.chat = {}
 H.Xui("list")
-check(chatHas("/xui test - XpieUI: Test") and chatHas("/xui debug"), "/xui list")
+check(chatHas("/xui test - Test") and chatHas("/xui debug"), "/xui list")
+for _, line in ipairs(H.chat) do
+	check(not line:find("XpieUI", 1, true), "/xui list never names XpieUI: " .. line)
+end
 H.openedCategory = nil
 H.Xui("")
 check(H.openedCategory == XpieUI.Settings.root:GetID(), "/xui alone opens the XpieUI page")

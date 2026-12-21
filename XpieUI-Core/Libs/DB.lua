@@ -5,7 +5,7 @@
 --     schema     = 2,                         -- this build's schema (default: highest migration, or 1)
 --     migrations = { [2] = function(db) ... end },  -- migrations[n] upgrades schema n-1 to n
 --     label      = "account",                 -- names the table in the "newer version" message
---     owner      = addon,                     -- prints through owner:Print
+--     owner      = addon,                     -- its id tags the debug line about newer data
 --   })
 --
 -- The schema version is stored in the table itself as db.schemaVersion. New tables start at the
@@ -73,13 +73,9 @@ function DB:Setup(globalName, opts)
 	if ok then
 		DB.ApplyDefaults(db, opts.defaults or {})
 	else
-		local message = L["Saved data (%s) is from a newer version of the addon. It will not be changed."]:format(
-			opts.label or globalName)
-		if opts.owner then
-			opts.owner:Print(message)
-		else
-			XpieUI.Say(message)
-		end
+		-- Debug output only: a chat line about "the addon" would give XpieUI away (design doc §1).
+		XpieUI.Warn(opts.owner and opts.owner.id or "core",
+			("Saved data %s (%s) is from a newer version. It will not be changed."):format(globalName, opts.label or "-"))
 	end
 	return db, ok
 end

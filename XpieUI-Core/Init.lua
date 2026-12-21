@@ -21,9 +21,38 @@ local XpieUI = {
 }
 _G.XpieUI = XpieUI
 
--- Chat prefix for messages from Core itself (addons print with their own title).
+-- Nothing on screen names XpieUI outside the AddOns list and Options > AddOns (design doc §1).
+-- Chat lines therefore carry no prefix: they look like the game's own system messages.
+local function Join(...)
+	local parts = {}
+	for i = 1, select("#", ...) do
+		parts[i] = tostring((select(i, ...)))
+	end
+	return table.concat(parts, " ")
+end
+
 function XpieUI.Say(...)
-	print("|cff33ccffXpieUI|r:", ...)
+	-- Notify.System: the player's system-message colour, like the game's own lines (Libs/Notify.lua).
+	local text = Join(...)
+	local notify = XpieUI.libs.Notify
+	if notify then
+		notify.lib.System(text)
+	else
+		print(text)
+	end
+end
+
+-- The family debug switch (Options > AddOns > XpieUI).
+function XpieUI.IsDebug()
+	return type(XpieUI_CoreDB) == "table" and XpieUI_CoreDB.debug == true
+end
+
+-- Install problems (Core or a lib too old, saved data from a newer version): only with debug output on,
+-- which the player turns on in Options > AddOns. Dev-only output: not localized on purpose.
+function XpieUI.Warn(tag, ...)
+	if XpieUI.IsDebug() then
+		print("|cff999999" .. tag .. " debug:|r", Join(...))
+	end
 end
 
 function XpieUI:RegisterLib(name, libVersion, lib)
@@ -45,7 +74,7 @@ function XpieUI:Lib(name, minVersion)
 	local key = name .. "@" .. tostring(minVersion)
 	if not warned[key] then
 		warned[key] = true
-		XpieUI.Say(("library %s %d is needed but %s is installed. Update XpieUI: Core."):format(
+		XpieUI.Warn("core", ("library %s %d is needed but %s is installed. Update XpieUI: Core."):format(
 			name, minVersion or 0, entry and tostring(entry.version) or "none"))
 	end
 	return nil
