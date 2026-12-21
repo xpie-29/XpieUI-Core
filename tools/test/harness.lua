@@ -92,6 +92,7 @@ local function NewFrame(_, name, parent, template)
 		function fs:SetPoint(point, rel, relPoint) self.points[point] = { rel, relPoint } end
 		function fs:ClearAllPoints() self.points = {} end
 		function fs:SetJustifyH(j) self.justify = j end
+		function fs:SetTextColor(r, g, b, a) self.color = { r, g, b, a or 1 } end
 		function fs:SetShown(v) self.shown = v and true or false end
 		function fs:Show() self.shown = true end
 		function fs:Hide() self.shown = false end
@@ -350,6 +351,14 @@ FakeFont("GameFontHighlight", nil, 12)
 FakeFont("GameFontNormalLarge", nil, 16)
 FakeFont("GameFontHighlightSmall", nil, 10)
 FakeFont("NumberFontNormal", "Fonts\\ARIALN.TTF", 14, "OUTLINE")
+-- The quest frame's fonts and parchment colors (Blizzard_UIPanels_Game, Blizzard_Colors), for GuideCard.
+FakeFont("QuestTitleFont", nil, 18)
+FakeFont("QuestFont", nil, 13)
+FakeFont("QuestFontNormalSmall", nil, 12)
+_G.GetMaterialTextColors = function(material)
+	if material == "Parchment" then return { 0.18, 0.12, 0.06 }, { 0, 0, 0 } end
+	return { 1, 1, 1 }, { 1, 0.82, 0 }
+end
 _G.CreateFont = function(name) return FakeFont(name) end
 _G.NORMAL_FONT_COLOR = { r = 1, g = 0.82, b = 0 }
 _G.HIGHLIGHT_FONT_COLOR = { r = 1, g = 1, b = 1 }
