@@ -6,6 +6,7 @@ local check = H.check
 local FIXTURES = here .. "/fixtures"
 local TEST = { dir = FIXTURES .. "/XpieUI-Test" }
 local TOONEW = { dir = FIXTURES .. "/XpieUI-TooNew" }
+local OLDLIBS = { dir = FIXTURES .. "/XpieUI-OldLibs" }
 
 local function chatHas(text)
 	for _, line in ipairs(H.chat) do
@@ -86,6 +87,16 @@ local ns2 = H.Load({ TOONEW, TEST })
 check(ns2["XpieUI-TooNew"].off and not ns2["XpieUI-TooNew"].on, "addon needing a newer API stays off")
 check(chatHas("XpieUI: Too New needs a newer XpieUI: Core."), "with one chat line")
 check(XpieUI:GetAddon("toonew") == nil and ns2["XpieUI-Test"].T, "not registered; the next addon still loads")
+
+-- Missing or too-old libs: the same one chat line, stays off, and later files stop quietly
+H.chat = {}
+local ns3 = H.Load({ OLDLIBS, TEST })
+check(ns3["XpieUI-OldLibs"].off and not ns3["XpieUI-OldLibs"].on, "addon needing a missing or newer lib stays off")
+check(chatHas("XpieUI: Old Libs needs a newer XpieUI: Core."), "with one chat line")
+check(#H.chat == 1, "and nothing else in chat (no per-lib warnings)")
+check(ns3["XpieUI-OldLibs"].laterRan == nil, "its later files stop before looking up a lib")
+check(XpieUI:GetAddon("oldlibs") == nil and ns3["XpieUI-Test"].T, "not registered; an addon whose libs are all here loads")
+check(XpieUI:Lib("Addon", 2) ~= nil, "Addon v2 (NewAddon checks libs)")
 
 -- DB: migrations, newer data, defaults never overwrite ------------------------------------------------
 XpieTest_DB = { schemaVersion = 1, oldName = 16, list = { 1, 2 } }

@@ -4,6 +4,8 @@ Breaking changes for addons bump `XpieUI.API` and get an entry here (see `docs/X
 
 ## Unreleased: API 1
 
+- `Addon` v2: `XpieUI:NewAddon` takes `libs = { Name = minVersion, ... }`. If any is missing or too old, the addon stays off with the same single chat line as a too-low `needs` ("<title> needs a newer XpieUI: Core."), instead of a Lua error. With `/xui debug` on, it also says which lib.
+
 - UI: `GuideCard` v1, a field-guide page in a window of its own beside another (Fishing For Fun's journal cards): Blizzard's quest parchment (`questbg-fishing`, `questbg-cooking`, ...; default `questbg-parchment`), the quest frame's fonts (`QuestTitleFont`, `QuestFont`, `QuestFontNormalSmall`) and `GetMaterialTextColors("Parchment")` ink. A page is data: title, icon, status, and sections with optional headings and muted lines; it scrolls with the mouse wheel. Harness: the quest fonts, `GetMaterialTextColors`, and font strings record `SetTextColor`.
 
 - Data (step 3, from Fishing For Fun): `Data/Zones.lua` (zone → expansion, 206 zones) and `Data/SkillLines.lua` (every profession's skill line per expansion: 13 professions, 156 lines), built by the new `tools/build-data.lua` (tables from `tools/fetch-data.ps1`). Read through the new `Map` v1 (`GetZoneMapID`, `GetMapName`, `GetZoneExpansion`, `ExpansionName`) and `Professions` v1 (`SkillLine`, `SkillLines`, `ZoneSkillLine`, `LineInfo`) libs; the tables aren't handed out, so no addon can change them for the others.

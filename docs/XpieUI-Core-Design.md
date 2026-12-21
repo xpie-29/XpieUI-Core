@@ -121,6 +121,7 @@ The first line of code in each addon:
 local FFF = XpieUI:NewAddon("fff", {
   title          = "XpieUI: Fishing For Fun",
   needs          = 1,                 -- minimum XpieUI.API
+  libs           = { Map = 1, ... },  -- every lib the addon uses, with its minimum version
   savedVariables = "XpieFFF_DB",      -- addon owns its own saved data
   defaults       = DEFAULTS,          -- handed to Libs/DB.lua
   migrations     = MIGRATIONS,        -- ordered schema migrations
@@ -131,7 +132,7 @@ if not FFF then return end            -- core too old: one chat message already 
 
 What `NewAddon` does:
 
-1. If `XpieUI.API < needs`, it prints once ("XpieUI: Fishing For Fun needs a newer XpieUI: Core") and returns `nil`. The addon never runs half-started.
+1. If `XpieUI.API < needs`, or any lib in `libs` is missing or older than its version (`Addon` v2), it prints once ("XpieUI: Fishing For Fun needs a newer XpieUI: Core") and returns `nil`. Each of the addon's files starts with `if not ns.FFF then return end`, before it looks up a lib, so the addon never runs half-started and no Lua error follows. (A core before `Addon` v2 ignores `libs`.)
 2. It builds the addon object with the shared methods: `RegisterEvent`, `On`, `Fire`, `Print`, `Debug` and `IsSecret`. These are FFF's current `Core.lua` behavior, moved to Core.
 3. At that addon's `ADDON_LOADED`, it applies defaults and runs migrations on its saved data.
 4. It registers the `/xui <slash>` route and records the addon so `XpieUI:GetAddon("fff")` works.

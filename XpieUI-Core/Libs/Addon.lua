@@ -4,6 +4,7 @@
 --     folder         = ADDON_NAME,          -- the addon's folder, from `local ADDON_NAME = ...`
 --     title          = "XpieUI: Fishing For Fun",
 --     needs          = 1,                   -- minimum XpieUI.API
+--     libs           = { Map = 1, ... },    -- optional: every lib the addon uses, with its minimum version
 --     savedVariables = "XpieFFF_DB",        -- optional: account saved data (Libs/DB.lua)
 --     defaults = DEFAULTS, schema = 2, migrations = MIGRATIONS,
 --     charVariables  = "XpieFFF_CharDB",    -- optional: per-character saved data
@@ -11,6 +12,10 @@
 --     slash          = "fff",               -- optional: /xui fff
 --   })
 --   if not FFF then return end              -- Core too old: one chat line printed, addon stays off
+--
+-- "Too old" is an API below `needs`, or any lib in `libs` missing or below its version (Addon v2;
+-- a core before that ignores `libs`). Each of the addon's files then stops too: `if not ns.FFF then
+-- return end`, before it looks up a lib, so nothing runs half-started and no Lua error follows.
 --
 -- The object has:
 --   addon:RegisterEvent(event)       game events go to addon:EVENT_NAME(...)
@@ -124,10 +129,26 @@ local function SetupSavedData(addon, opts)
 	addon.dbWritable = ok
 end
 
+-- Every lib in `libs` (name -> minimum version) is here at that version or newer. Looked up
+-- directly, not through XpieUI:Lib, so a missing one adds no warning to NewAddon's own line.
+local function HasLibs(core, libs)
+	for name, minVersion in pairs(libs or {}) do
+		local entry = core.libs[name]
+		if not entry or entry.version < minVersion then
+			if XpieUI.IsDebug() then
+				XpieUI.Say(("NewAddon: lib %s %d needed, %s installed"):format(
+					name, minVersion, entry and tostring(entry.version) or "none"))
+			end
+			return false
+		end
+	end
+	return true
+end
+
 function XpieUI:NewAddon(id, opts)
 	opts = opts or {}
 	local title = opts.title or id
-	if (opts.needs or 1) > self.API then
+	if (opts.needs or 1) > self.API or not HasLibs(self, opts.libs) then
 		XpieUI.Say(L["%s needs a newer XpieUI: Core."]:format(title))
 		return nil
 	end
@@ -188,4 +209,4 @@ function XpieUI:NewAddon(id, opts)
 	return addon
 end
 
-XpieUI:RegisterLib("Addon", 1, Addon)
+XpieUI:RegisterLib("Addon", 2, Addon)
