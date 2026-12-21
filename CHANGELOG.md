@@ -4,6 +4,8 @@ Breaking changes for addons bump `XpieUI.API` and get an entry here (see `docs/X
 
 ## Unreleased: API 1
 
+- `Addon` v2: `XpieUI:NewAddon` takes `libs = { Name = minVersion, ... }`. If any is missing or too old, the addon stays off with the same single chat line as a too-low `needs` ("<title> needs a newer XpieUI: Core."), instead of a Lua error. With `/xui debug` on, it also says which lib.
+
 - Data (step 3, from Fishing For Fun): `Data/Zones.lua` (zone → expansion, 206 zones) and `Data/SkillLines.lua` (every profession's skill line per expansion: 13 professions, 156 lines), built by the new `tools/build-data.lua` (tables from `tools/fetch-data.ps1`). Read through the new `Map` v1 (`GetZoneMapID`, `GetMapName`, `GetZoneExpansion`, `ExpansionName`) and `Professions` v1 (`SkillLine`, `SkillLines`, `ZoneSkillLine`, `LineInfo`) libs; the tables aren't handed out, so no addon can change them for the others.
 
 - UI (step 2b, from Fishing For Fun's journal): `CollectionGrid` v1 (the Toy Box-style slot grid and the striped list column with search and filter), `RankBar` v1 (Blizzard's profession skill bar for any skill line, lifted out of BACKGROUND, with a plain fallback), `ProfessionTab` v1 (a tab of our own on the profession window for one profession, with an "opens to" choice), `Window` v2 (optional strata, toplevel, fixed size, Esc to close). Harness: more child fields start out nil on fake frames.

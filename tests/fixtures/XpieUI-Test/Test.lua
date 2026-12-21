@@ -5,6 +5,7 @@ local T = XpieUI:NewAddon("test", {
 	folder = ADDON_NAME,
 	title = "XpieUI: Test",
 	needs = 1,
+	libs = { Format = 1, Map = 1 },
 	savedVariables = "XpieTest_DB",
 	defaults = { settings = { size = 12, nested = { on = true } }, list = {} },
 	schema = 2,
