@@ -16,6 +16,7 @@ Libs\Settings.lua
 Libs\Format.lua
 Libs\ItemCache.lua
 Libs\Keys.lua
+Libs\Notify.lua
 Libs\Style.lua
 Libs\Map.lua
 Libs\Professions.lua

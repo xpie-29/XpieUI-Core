@@ -372,7 +372,44 @@ H.settings = {}
 _G.MinimalSliderWithSteppersMixin = { Label = { Right = 2 } }
 _G.CreateSettingsListSectionHeaderInitializer = function(name) return { header = name } end
 H.settingsButtons = {}
-_G.CreateSettingsButtonInitializer = function(name, text, click) H.settingsButtons[name] = click; return { button = name } end
+-- H.settingsButtonText[name]: the button's text, or the function that gives it.
+H.settingsButtonText = {}
+_G.CreateSettingsButtonInitializer = function(name, text, click)
+	H.settingsButtons[name], H.settingsButtonText[name] = click, text
+	return { button = name }
+end
+-- Blizzard's key binding rows (Blizzard_Keybindings.lua): H.bindingActions lists the Bindings.xml actions
+-- the game knows (a test adds its own); a row records its action.
+H.bindingActions = {}
+_G.C_KeyBindings = { GetBindingIndex = function(action)
+	for i, a in ipairs(H.bindingActions) do if a == action then return i end end
+end }
+_G.GetBindingName = function(action) return _G["BINDING_NAME_" .. action] or action end
+_G.GetBindingText = function(key) return key end
+_G.NOT_BOUND = "Not Bound"
+_G.CreateKeybindingEntryInitializer = function(index)
+	return { binding = H.bindingActions[index], AddSearchTags = function() end }
+end
+-- Key chords like the game's: modifiers alone are ignored, held ones (H.modifiers) prefix the key.
+_G.GetConvertedKeyOrButton = function(input)
+	local buttons = { MiddleButton = "BUTTON3", Button4 = "BUTTON4", Button5 = "BUTTON5" }
+	return buttons[input] or input
+end
+_G.IsKeyPressIgnoredForBinding = function(key)
+	return key == "LSHIFT" or key == "RSHIFT" or key == "LCTRL" or key == "RCTRL" or key == "LALT" or key == "RALT"
+end
+H.modifiers = ""
+_G.CreateKeyChordStringUsingMetaKeyState = function(key) return H.modifiers .. key end
+-- Game messages: H.alerts (UIErrorsFrame, middle of the screen); system chat lines join H.chat with
+-- their color, H.chatColors[i].
+H.alerts, H.chatColors = {}, {}
+_G.YELLOW_FONT_COLOR = { r = 1, g = 1, b = 0 }
+_G.ChatTypeInfo = { SYSTEM = { r = 1, g = 1, b = 0 } }
+_G.UIErrorsFrame = { AddMessage = function(_, text) H.alerts[#H.alerts + 1] = text end }
+_G.DEFAULT_CHAT_FRAME = { AddMessage = function(_, text, r, g, b)
+	H.chat[#H.chat + 1] = text
+	H.chatColors[#H.chat] = { r, g, b }
+end }
 H.nextCategoryID = 77
 local function NewCategory(name, parent)
 	local id = H.nextCategoryID
@@ -554,6 +591,7 @@ function H.Load(addons, opts)
 	_G.XpieUI, _G.SlashCmdList = nil, {}
 	_G.ProfessionsFrame, H.loadedAddons, _G.ProfessionsRankBarMixin, H.rankBarInfo = nil, {}, nil, nil
 	H.settings, H.settingsPages, H.settingsOptions, H.settingsButtons = {}, nil, nil, {}
+	H.settingsButtonText = {}
 	H.addOnCategories, H.categoriesByID, H.settingsCategory, H.nextCategoryID = {}, {}, nil, 77
 	H.openedCategory = nil
 	if not opts.noCore then

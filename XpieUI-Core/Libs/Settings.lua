@@ -26,6 +26,11 @@
 --     { { "journal", L["Journal"] }, { "collection", L["Collection"] } }, tooltip)
 --   S:Button(layout, L["Window position"], L["Reset"], onClick, tooltip)
 --   S:ColorButton(layout, L["Spot title color"], L["Choose..."], getColor, setColor, tooltip)
+--   S:Keybinding(layout, "XPIEFFF_TOGGLE_JOURNAL")        -- v2: Blizzard's own binding row for a
+--                                                         -- Bindings.xml action (saved like any binding)
+--   S:KeyButton(layout, L["Fishing key"], getKey, setKey, tooltip)
+--                                                         -- v2: a key the addon binds itself (override
+--                                                         -- bindings): click, then press a key
 local L = XpieUI.L
 
 local S = {
@@ -169,5 +174,102 @@ function S:ColorButton(layout, name, buttonText, getColor, setColor, tooltip)
 	end, tooltip)
 end
 
-XpieUI:RegisterLib("Settings", 1, S)
+-- Keys ------------------------------------------------------------------------------------------
+
+-- Blizzard's key binding row (the one the Key Bindings page and Action Bars use) for a Bindings.xml
+-- action: two binding buttons; click one and press a key, right-click to unbind. The settings panel
+-- saves bindings when it closes (SettingsPanelMixin, Blizzard_Settings_Shared 12.1.7). Returns nil
+-- when the action isn't known (its addon's Bindings.xml didn't load).
+function S:Keybinding(layout, action)
+	local index = CreateKeybindingEntryInitializer and C_KeyBindings and C_KeyBindings.GetBindingIndex(action)
+	if not index then
+		return nil
+	end
+	local initializer = CreateKeybindingEntryInitializer(index, true)
+	initializer:AddSearchTags(GetBindingName(action))
+	layout:AddInitializer(initializer)
+	return initializer
+end
+
+-- Key capture for S:KeyButton, like Blizzard's KeybindListener (Blizzard_Keybindings.lua 12.1.7):
+-- a keyboard-enabled button over the clicked settings button. Escape or a left click cancels, a
+-- right click clears, any other key or mouse button (with Shift/Ctrl/Alt held) is the new key.
+local capture, target -- target: { button, getKey, setKey } while waiting for a key
+
+local function KeyText(key)
+	return key and GetBindingText(key) or (NOT_BOUND or "Not Bound")
+end
+
+local function StopCapture()
+	if target then
+		local done = target
+		target = nil
+		capture:Hide()
+		done.button:SetText(KeyText(done.getKey()))
+	end
+end
+
+local function Chord(input)
+	local key = GetConvertedKeyOrButton and GetConvertedKeyOrButton(input) or input:upper()
+	if IsKeyPressIgnoredForBinding and IsKeyPressIgnoredForBinding(key) then
+		return nil -- a modifier on its own: keep waiting
+	end
+	return CreateKeyChordStringUsingMetaKeyState and CreateKeyChordStringUsingMetaKeyState(key) or key
+end
+
+local function CaptureInput(input)
+	if not target then
+		return
+	end
+	if input == "ESCAPE" or input == "LeftButton" then
+		StopCapture()
+		return
+	end
+	if input == "RightButton" then
+		target.setKey(nil)
+		StopCapture()
+		return
+	end
+	local chord = Chord(input)
+	if chord then
+		target.setKey(chord)
+		StopCapture()
+	end
+end
+
+local function StartCapture(button, getKey, setKey)
+	-- SetPropagateKeyboardInput is restricted in combat: no key capture until it ends.
+	if InCombatLockdown() then
+		return
+	end
+	if not capture then
+		capture = CreateFrame("Button", nil, UIParent)
+		capture:RegisterForClicks("AnyUp")
+		capture:EnableKeyboard(true)
+		capture:SetPropagateKeyboardInput(false)
+		capture:SetScript("OnKeyDown", function(_, key) CaptureInput(key) end)
+		capture:SetScript("OnClick", function(_, mouseButton) CaptureInput(mouseButton) end)
+		capture:SetScript("OnHide", StopCapture)
+	end
+	StopCapture()
+	target = { button = button, getKey = getKey, setKey = setKey }
+	capture:SetParent(button) -- closes with the settings panel
+	capture:ClearAllPoints()
+	capture:SetAllPoints(button)
+	capture:SetFrameLevel(button:GetFrameLevel() + 5)
+	capture:Show()
+	button:SetText(L["Press a key"])
+end
+S.CaptureInput = function(input) if capture then CaptureInput(input) end end -- for tests
+
+-- A key the addon binds itself (override bindings, say only while a mode is on), on a Blizzard
+-- settings button that shows it. getKey() returns the key or nil; setKey(key) gets the new chord
+-- ("SHIFT-F", "BUTTON4") or nil to clear it.
+function S:KeyButton(layout, name, getKey, setKey, tooltip)
+	return self:Button(layout, name, function() return KeyText(getKey()) end, function(button)
+		StartCapture(button, getKey, setKey)
+	end, tooltip)
+end
+
+XpieUI:RegisterLib("Settings", 2, S)
 XpieUI.Settings = S
