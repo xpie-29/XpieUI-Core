@@ -4,6 +4,8 @@ Breaking changes for addons bump `XpieUI.API` and get an entry here (see `docs/X
 
 ## Unreleased: API 1
 
+- `Notify` v2: `Notify.ItemToast(item, label)` shows the game's own loot toast (the "You received" popup at the bottom of the screen: icon, name, quality border, glow, sound) with `label` in its place, through a toast queue of our own on the game's `AlertFrame`. For something worth celebrating. Without the alert system it falls back to `Notify.Alert`. Harness: `AlertFrame`, `LootWonAlertFrame_SetUp` and `H.toasts`.
+
 - No XpieUI in the game itself (design doc §1): outside the AddOns list and Options > AddOns, nothing on screen names XpieUI or an addon. `Addon` v3: `addon:Print` and `XpieUI.Say` have no name prefix and print in the game's system-message colour, so word those lines like a native message. "Needs a newer XpieUI: Core", "library too old" and "saved data from a newer version" are now only debug lines, through the new `XpieUI.Warn(tag, ...)`. `XpieUI.IsDebug` moved to `Init.lua`. `/xui list` shows addon titles without "XpieUI: ". `XpieUI.Say` now goes through `Notify.System`.
 
 - `Settings` v2: `S:Keybinding(layout, action)` puts Blizzard's own key binding row for a Bindings.xml action on an addon's page (saved when the settings panel closes, like any binding); `S:KeyButton(layout, name, getKey, setKey, tooltip)` is a settings button for a key the addon binds itself: click, then press a key or side mouse button (Shift/Ctrl/Alt held count), right-click clears, Escape cancels; not in combat.

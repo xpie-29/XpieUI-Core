@@ -403,6 +403,21 @@ _G.CreateKeyChordStringUsingMetaKeyState = function(key) return H.modifiers .. k
 -- Game messages: H.alerts (UIErrorsFrame, middle of the screen); system chat lines join H.chat and
 -- are also listed, with their color, in H.systemLines ({ text, r, g, b }).
 H.alerts, H.systemLines = {}, {}
+-- Toasts (Notify.ItemToast): the game's alert queue runs the set-up function on a fake toast, and
+-- H.toasts lists what showed ({ template, item, label }).
+H.toasts = {}
+_G.AlertFrame = { AddQueuedAlertFrameSubSystem = function(_, template, setUp)
+	return { AddAlert = function(_, ...)
+		local frame = CreateFrame("Frame")
+		frame.Label = frame:CreateFontString()
+		setUp(frame, ...)
+		H.toasts[#H.toasts + 1] = { template = template, item = frame.item, label = frame.Label.text }
+	end }
+end }
+_G.LootWonAlertFrame_SetUp = function(frame, link)
+	frame.item = link
+	frame.Label:SetText("You received")
+end
 _G.YELLOW_FONT_COLOR = { r = 1, g = 1, b = 0 }
 _G.ChatTypeInfo = { SYSTEM = { r = 1, g = 1, b = 0 } }
 _G.UIErrorsFrame = { AddMessage = function(_, text) H.alerts[#H.alerts + 1] = text end }
