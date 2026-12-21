@@ -643,6 +643,19 @@ do
 	Notify.System("You stopped fishing.")
 	check(H.chat[1] == "You stopped fishing." and H.systemLines[1].r == 1 and H.systemLines[1].b == 0,
 		"Notify.System: a chat line in the system color, no prefix")
+
+	Notify = XpieUI:Lib("Notify", 2)
+	H.toasts = {}
+	Notify.ItemToast(6303, "New personal best: 1.94 lb")
+	check(#H.toasts == 1 and H.toasts[1].template == "LootWonAlertFrameTemplate" and H.toasts[1].item:find("Hitem:6303", 1, true)
+		and H.toasts[1].label == "New personal best: 1.94 lb", "Notify.ItemToast: the game's loot toast, our label")
+	Notify.ItemToast("|cffffffff|Hitem:6303::|h[Raw Slitherskin Mackerel]|h|r", "Epic specimen")
+	check(#H.toasts == 2 and H.toasts[2].item:find("Hitem:6303", 1, true), "a link works too")
+	local alertFrame = AlertFrame
+	AlertFrame = nil
+	Notify.ItemToast(6303, "No toasts here")
+	check(#H.toasts == 2 and H.alerts[#H.alerts] == "No toasts here", "without the alert system: a notice instead")
+	AlertFrame = alertFrame
 end
 
 -- Map ---------------------------------------------------------------------------------------------------

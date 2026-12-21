@@ -232,6 +232,14 @@ The family debug switch is on the XpieUI page. `addon:Debug(...)` prints when th
 
 Debug output is the one place chat may name an addon or XpieUI, because the player turns it on in Options > AddOns. Install problems (Core or a lib too old, saved data from a newer version) go only there, through `XpieUI.Warn(tag, ...)`, and never to normal chat (§1).
 
+### 7.4 Telling the player
+
+Through `Notify`, the way the game tells the player its own news (§1), picked by weight:
+
+- `Notify.Alert`: a short notice in yellow in the middle of the screen ("Fishing mode on.").
+- `Notify.System`: a chat line in the system color, for a summary to read later.
+- `Notify.ItemToast`: the game's loot toast, for something worth celebrating (a new personal best). Toasts are the game's alert system: an addon adds its own queue to `AlertFrame` with one of the game's templates, never changing the game's own queues.
+
 ---
 
 ## 8. Settings layout (native only)
