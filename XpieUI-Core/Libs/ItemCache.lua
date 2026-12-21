@@ -52,8 +52,13 @@ function ItemCache:OnItemInfo(itemID, success)
 	end
 end
 
+-- C_Item.RequestLoadItemDataByID answers with ITEM_DATA_LOAD_RESULT (Blizzard's AsyncCallbackSystem
+-- pairs the two, Blizzard_ObjectAPI 12.1.7); GET_ITEM_INFO_RECEIVED comes from other lookups such as
+-- GetItemInfo. On a fresh client start the names asked for here arrive as ITEM_DATA_LOAD_RESULT (seen
+-- in game by Fishing For Fun); after /reload they're cached and no event comes.
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+frame:RegisterEvent("ITEM_DATA_LOAD_RESULT")
 frame:SetScript("OnEvent", function(_, _, itemID, success)
 	ItemCache:OnItemInfo(itemID, success)
 end)

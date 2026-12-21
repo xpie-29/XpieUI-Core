@@ -7,3 +7,6 @@ Breaking changes for addons bump `XpieUI.API` and get an entry here (see `docs/X
 - First version. Libraries: `Addon`, `Slash`, `DB`, `Settings`, `Locale`, `Format`, `ItemCache`, `Keys` and `Style`, all v1.
 - The XpieUI settings page has Debug, Font and Text size.
 - `/xui` opens the XpieUI page, `/xui list` lists the family addons, and `/xui debug` turns the family debug switch on or off.
+- `Style` v2: `Style:GetBaseSize(role)`, for addons whose own font setting is a size rather than an offset.
+- `ItemCache` also hears `ITEM_DATA_LOAD_RESULT`, which is how names asked for with `RequestLoadItemDataByID` arrive on a fresh client start.
+- Harness: a hidden frame runs its hooked `OnHide`; the fake `ProfessionsFrame:SetTab` returns early while `changingTabs` is set, like Blizzard's.
