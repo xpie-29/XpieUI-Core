@@ -45,7 +45,8 @@ local function noop() end
 -- Child fields addon code sets on its frames: nil until set (every other key is a no-op method).
 local CHILD_FIELDS = {}
 for _, k in ipairs({ "Name", "Left", "Right", "Middle", "Inset", "Icon", "Border", "Glow", "Highlight", "Selected",
-	"Sub", "Background", "Hover", "Count", "Status", "Text", "Stripe", "Bar" }) do
+	"Sub", "Background", "Hover", "Count", "Status", "Text", "Stripe", "Bar", "resizeButton", "Extra", "searchBox", "filter",
+	"ExpansionDropdownButton", "ShowSkillLine", "Update" }) do
 	CHILD_FIELDS[k] = true
 end
 local function NewFrame(_, name, parent, template)
