@@ -17,6 +17,11 @@ Libs\Format.lua
 Libs\ItemCache.lua
 Libs\Keys.lua
 Libs\Style.lua
+Libs\Map.lua
+Libs\Professions.lua
+
+Data\Zones.lua
+Data\SkillLines.lua
 
 UI\StatsList.lua
 UI\Window.lua

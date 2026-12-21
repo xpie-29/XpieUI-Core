@@ -268,6 +268,7 @@ There is one branch and PR per step in **each** repo. Note whether each step nee
 5. **Rank bar** (`ProfessionsRankBarTemplate`, lifted out of BACKGROUND)
 
 **Step 3: Data** (in `XpieUI-Core/Data/`)
+- **Built:** `Data/Zones.lua` and `Data/SkillLines.lua` from `tools/build-data.lua`, read through `Libs/Map.lua` and `Libs/Professions.lua`. Read-only by design: the libs return values and copies, never the tables, so there's nothing to write to (no proxy tables, which would break `pairs` in the game's Lua 5.1). Tier 4 is Classic for all 13 professions (checked against 12.1.7).
 - `ZONE_EXPANSION` (206 zones) and expansion names
 - `FISHING_SKILL_LINES` generalized to `PROFESSION_SKILL_LINES[professionID][expansion]`, with Cooking's lines coming from the recipe build
 - `GetZoneMapID` and `GetMapName` in a `Map` lib
