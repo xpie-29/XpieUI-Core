@@ -11,12 +11,16 @@
 --     minWidth = 260, minHeight = 200, maxWidth = 600, maxHeight = 900,
 --     point = { "RIGHT", "RIGHT", -60, 80 },          -- default place: point, UIParent's point, x, y
 --     saved = function() return db.window end,       -- where it keeps point, relativePoint, x, y,
---   })                                               -- width, height and locked (read each time)
+--                                                    -- width, height and locked (read each time)
+--     strata = "HIGH", toplevel = true,              -- v2, optional: default MEDIUM, not toplevel
+--     resizable = false,                             -- v2, optional: no grip, fixed size (default true)
+--     escapeCloses = true,                           -- v2, optional: Esc closes it (UISpecialFrames;
+--   })                                               --   needs a name)
 --   frame:RestorePlace()   size and place from saved(), or the defaults
 --   frame:ResetPlace()     forgets the saved place and size (keeps locked)
 --   frame:ApplyLock()      after saved().locked changes: the grip hides and dragging stops while locked
---   frame.resizeButton     the corner grip
--- The frame starts hidden. Strata MEDIUM, clamped to the screen.
+--   frame.resizeButton     the corner grip (nil when not resizable)
+-- The frame starts hidden, clamped to the screen.
 local Window = {}
 local WindowMixin = {}
 
@@ -55,7 +59,9 @@ function WindowMixin:ResetPlace()
 end
 
 function WindowMixin:ApplyLock()
-	self.resizeButton:SetShown(not self.windowOpts.saved().locked)
+	if self.resizeButton then
+		self.resizeButton:SetShown(not self.windowOpts.saved().locked)
+	end
 end
 
 function Window:Create(name, opts)
@@ -64,6 +70,10 @@ function Window:Create(name, opts)
 	opts.minWidth, opts.minHeight = opts.minWidth or opts.width, opts.minHeight or opts.height
 	opts.maxWidth, opts.maxHeight = opts.maxWidth or opts.width, opts.maxHeight or opts.height
 	opts.point = opts.point or { "CENTER", "CENTER", 0, 0 }
+	local resizable = opts.resizable ~= false
+	if not resizable then
+		opts.minWidth, opts.minHeight, opts.maxWidth, opts.maxHeight = opts.width, opts.height, opts.width, opts.height
+	end
 
 	local frame = CreateFrame("Frame", name, UIParent, "ButtonFrameTemplate")
 	for key, fn in pairs(WindowMixin) do
@@ -71,11 +81,16 @@ function Window:Create(name, opts)
 	end
 	frame.windowOpts = opts
 	frame:SetSize(opts.width, opts.height)
-	frame:SetFrameStrata("MEDIUM")
+	frame:SetFrameStrata(opts.strata or "MEDIUM")
+	if opts.toplevel then
+		frame:SetToplevel(true)
+	end
 	frame:SetClampedToScreen(true)
 	frame:SetMovable(true)
-	frame:SetResizable(true)
-	frame:SetResizeBounds(opts.minWidth, opts.minHeight, opts.maxWidth, opts.maxHeight)
+	if resizable then
+		frame:SetResizable(true)
+		frame:SetResizeBounds(opts.minWidth, opts.minHeight, opts.maxWidth, opts.maxHeight)
+	end
 	frame:EnableMouse(true)
 	frame:RegisterForDrag("LeftButton")
 	frame:SetScript("OnDragStart", function(f)
@@ -94,16 +109,21 @@ function Window:Create(name, opts)
 		frame:SetPortraitToAsset(opts.portrait)
 	end
 	ButtonFrameTemplate_HideButtonBar(frame)
+	if opts.escapeCloses and name then
+		table.insert(UISpecialFrames, name)
+	end
 
 	-- Blizzard's corner grip (the chat frame's), hidden while locked.
-	local grip = CreateFrame("Button", nil, frame, "PanelResizeButtonTemplate")
-	grip:SetPoint("BOTTOMRIGHT", -3, 3)
-	grip:SetFrameLevel(frame:GetFrameLevel() + 10)
-	grip:Init(frame, opts.minWidth, opts.minHeight, opts.maxWidth, opts.maxHeight)
-	grip.resizeStoppedCallback = function()
-		frame:SaveSize()
+	if resizable then
+		local grip = CreateFrame("Button", nil, frame, "PanelResizeButtonTemplate")
+		grip:SetPoint("BOTTOMRIGHT", -3, 3)
+		grip:SetFrameLevel(frame:GetFrameLevel() + 10)
+		grip:Init(frame, opts.minWidth, opts.minHeight, opts.maxWidth, opts.maxHeight)
+		grip.resizeStoppedCallback = function()
+			frame:SaveSize()
+		end
+		frame.resizeButton = grip
 	end
-	frame.resizeButton = grip
 
 	frame:RestorePlace()
 	frame:ApplyLock()
@@ -111,4 +131,4 @@ function Window:Create(name, opts)
 	return frame
 end
 
-XpieUI:RegisterLib("Window", 1, Window)
+XpieUI:RegisterLib("Window", 2, Window)

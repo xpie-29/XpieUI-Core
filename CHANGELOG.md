@@ -4,6 +4,8 @@ Breaking changes for addons bump `XpieUI.API` and get an entry here (see `docs/X
 
 ## Unreleased: API 1
 
+- UI (step 2b, from Fishing For Fun's journal): `CollectionGrid` v1 (the Toy Box-style slot grid and the striped list column with search and filter), `RankBar` v1 (Blizzard's profession skill bar for any skill line, lifted out of BACKGROUND, with a plain fallback), `ProfessionTab` v1 (a tab of our own on the profession window for one profession, with an "opens to" choice), `Window` v2 (optional strata, toplevel, fixed size, Esc to close). Harness: more child fields start out nil on fake frames.
+
 - UI (step 2a, from Fishing For Fun's fishing log): `StatsList` v1, a scrolling list of collapsible Reputation-style sections with stats-pane rows; `Window` v1, a ButtonFrameTemplate window that remembers its place and size, with Blizzard's corner grip and a lock.
 
 - First version. Libraries: `Addon`, `Slash`, `DB`, `Settings`, `Locale`, `Format`, `ItemCache`, `Keys` and `Style`, all v1.

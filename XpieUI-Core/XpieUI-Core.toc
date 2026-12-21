@@ -20,5 +20,8 @@ Libs\Style.lua
 
 UI\StatsList.lua
 UI\Window.lua
+UI\CollectionGrid.lua
+UI\RankBar.lua
+UI\ProfessionTab.lua
 
 Core.lua

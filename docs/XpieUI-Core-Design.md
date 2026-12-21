@@ -260,6 +260,7 @@ There is one branch and PR per step in **each** repo. Note whether each step nee
 
 **Step 2: UI pieces** (in `XpieUI-Core/UI/`)
 - **2a built:** `UI/StatsList.lua` (rows 1) and `UI/Window.lua` (2). Font size and line spacing stay the addon's settings: StatsList takes its fonts (Style:CreateFont objects) and a spacing function and sizes its lines from them. 2b is the journal pieces (3, 4, 5).
+- **2b built:** `UI/CollectionGrid.lua` (3), `UI/ProfessionTab.lua` (4, with every case from Fishing For Fun's tests) and `UI/RankBar.lua` (5); `Window` v2 for windows that don't resize. Step 2 is done.
 1. **Stats-pane rows:** section headers, alternating stripes, left-justified "Label: value" and a right-pinned value
 2. **Window chrome:** saved position, lock, resize grip, and font size and line spacing (using Style)
 3. **Collection grid and striped list column**, in the Toy Box style

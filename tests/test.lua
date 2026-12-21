@@ -382,6 +382,154 @@ saved.locked = true
 win:ResetPlace()
 check(saved.point == nil and saved.width == nil and saved.locked == true and size[1] == 330, "reset forgets place and size, keeps the lock")
 
+-- Window v2 ---------------------------------------------------------------------------------------------
+local Window2 = XpieUI:Lib("Window", 2)
+check(Window2 ~= nil, "Window v2")
+local fixedSaved = {}
+local fixed = Window2:Create("XpieTest_Fixed", { width = 942, height = 658, strata = "HIGH", toplevel = true,
+	resizable = false, escapeCloses = true, saved = function() return fixedSaved end })
+check(fixed.resizeButton == nil and rawget(fixed, "strata") == "HIGH", "fixed size: no grip; strata from opts")
+local escapes = false
+for _, frameName in ipairs(UISpecialFrames) do escapes = escapes or frameName == "XpieTest_Fixed" end
+check(escapes, "escapeCloses: in UISpecialFrames")
+fixed:ApplyLock() -- no grip: nothing to hide
+fixed.scripts.OnDragStop(fixed)
+check(fixedSaved.point == "CENTER", "dragging saves its place")
+
+-- CollectionGrid: list column ----------------------------------------------------------------------------
+local CollectionGrid = XpieUI:Lib("CollectionGrid", 1)
+local selectedGroup, searched = "all", nil
+local filterBuilt
+local groupList = CollectionGrid:CreateList(CreateFrame("Frame"), {
+	selected = function() return selectedGroup end,
+	onSelect = function(id) selectedGroup = id end,
+	onSearch = function(text) searched = text end,
+	filterMenu = function(_, root) filterBuilt = root end,
+})
+check(groupList.frame.template == "InsetFrameTemplate" and groupList.searchBox and groupList.filter, "list: inset, search box, filter")
+groupList.filter.menu(groupList.filter, "root")
+check(filterBuilt == "root", "the filter's menu is the caller's")
+groupList.searchBox.GetText = function() return "trout" end
+groupList.searchBox.hooks.OnTextChanged(groupList.searchBox)
+check(searched == "trout", "search text reaches the caller")
+groupList:SetGroups({ { id = "all", name = "All", caught = 1, total = 3 }, { id = 7, name = "Loch", caught = 0, total = 2 },
+	{ id = 8, name = "Lake", caught = 1, total = 1 } })
+check(#H.listRows == 3 and H.listRows[1].extent == 24, "one 24 px row per group")
+check(H.listRows[1].frame.Count.text == "1/3" and H.listRows[2].frame.Name.text == "Loch", "name and count")
+check(not H.listRows[1].data.stripe and H.listRows[2].data.stripe and not H.listRows[3].data.stripe, "every other row striped")
+check(H.listRows[1].frame.Name.fontObject == "GameFontNormal" and H.listRows[2].frame.Name.fontObject == "GameFontHighlight",
+	"the selected row's name is gold")
+H.listRows[2].frame.scripts.OnClick(H.listRows[2].frame)
+check(selectedGroup == 7, "a click selects")
+local plainList = CollectionGrid:CreateList(CreateFrame("Frame"), { selected = function() end, onSelect = function() end })
+check(plainList.searchBox == nil and plainList.filter == nil, "no search or filter unless asked for")
+
+-- CollectionGrid: grid -----------------------------------------------------------------------------------
+local entered, clicked
+local grid = CollectionGrid:CreateGrid(CreateFrame("Frame"), { columns = 3, cellWidth = 206, cellHeight = 50,
+	onEnter = function(_, data) entered = data end, onClick = function(_, data) clicked = data end })
+check(H.gridStride == 3 and H.gridCellSize[1] == 206 and H.gridCellSize[2] == 50 and H.gridSpacing[1] == 4, "grid: columns, slot size, spacing")
+check(grid.nameWidth == 206 - 6 - 40 - 8 - 2, "names have a fixed width")
+grid:SetItems({
+	{ id = 1, icon = 111, name = "Trout", sub = "Best 2 lb", collected = true, selected = true },
+	{ id = 2, icon = 222, name = "Eel" },
+	{ id = 3, icon = 333, name = "Pike", revealed = true },
+})
+local got, hidden, shown = H.gridCells[1].frame, H.gridCells[2].frame, H.gridCells[3].frame
+check(got.Name.text == "Trout" and got.Name.fontObject == "GameFontNormalSmall2" and got.Sub.text == "Best 2 lb" and got.Sub.shown,
+	"collected: gold name, second line")
+check(hidden.Name.text == "" and hidden.Sub.shown == false and hidden.Name.fontObject == "GameFontDisableSmall2", "uncollected: no name")
+check(shown.Name.text == "Pike" and shown.Name.fontObject == "GameFontDisableSmall2", "revealed: its name, grayed")
+hidden.scripts.OnEnter(hidden)
+hidden.scripts.OnClick(hidden)
+check(entered.id == 2 and clicked.id == 2 and hidden.data.id == 2, "hover and click give the slot's item")
+
+-- RankBar -----------------------------------------------------------------------------------------------
+local RankBar = XpieUI:Lib("RankBar", 1)
+H.skills = H.skills or {}
+H.skills[2592] = { professionName = "Classic Fishing", skillLevel = 88, maxSkillLevel = 300 }
+local plainBar = RankBar:Create(CreateFrame("Frame"))
+check(rawget(plainBar, "template") == nil and plainBar.Bar, "without Blizzard's profession code: a plain bar")
+check(plainBar:ShowSkillLine(2592) and plainBar.Text.text == "Classic Fishing 88/300", "plain bar: name and skill")
+check(plainBar:ShowSkillLine(9999) == false and plainBar:ShowSkillLine(nil) == false, "no data: hidden")
+
+-- ProfessionTab -----------------------------------------------------------------------------------------
+local ProfessionTab = XpieUI:Lib("ProfessionTab", 1)
+local opensTo, pages = "native", 0
+local tab = ProfessionTab:New({ profession = 356, name = "Collection", opensTo = function() return opensTo end,
+	createPage = function(pf)
+		pages = pages + 1
+		local p = CreateFrame("Frame", "XpieTest_TabPage", pf)
+		local bar = RankBar:Create(p)
+		p.bar = bar
+		return p
+	end })
+check(tab.frame == nil and pages == 0, "waits for the window's code")
+check(tab:Open() and H.openedTradeSkill == 356, "Open opens the window")
+check(pages == 1 and ProfessionsFrame.tabs[1] == "Collection" and tab.tabID == 2, "attached on the window's ADDON_LOADED")
+check(ProfessionsFrame:GetTab() == 2 and tab:IsShown(), "and on our tab")
+check(ProfessionsFrame.width == 942, "same width as the native page: no resize")
+local nativeBar = XpieTest_TabPage.bar
+check(nativeBar.template == "ProfessionsRankBarTemplate" and nativeBar.ownerManagesEvents and nativeBar.level > XpieTest_TabPage.level,
+	"with the window's code: Blizzard's bar, ours to fill, lifted above the page")
+nativeBar:ShowSkillLine(2592)
+check(H.rankBarInfo.skillLevel == 88, "Blizzard's bar gets the line's info")
+H.professionID = 185 -- Cooking
+ProfessionsFrame:UpdateTabs()
+check(ProfessionsFrame.tabShown[2] == false and ProfessionsFrame:GetTab() == 1, "another profession: no tab, back to Blizzard's")
+H.professionID = nil
+ProfessionsFrame:UpdateTabs()
+check(ProfessionsFrame.tabShown[2] == true, "ours again: the tab is back")
+tab:Close()
+check(not ProfessionsFrame:IsShown(), "Close")
+ProfessionsFrame.tab = 2 -- the window remembers our tab
+check(tab:OpenNative() and ProfessionsFrame:GetTab() == 1, "OpenNative: Blizzard's page, even when it remembers ours")
+tab:Close()
+opensTo = "ours"
+H.professionUnknown = true
+C_TradeSkillUI.OpenTradeSkill(356) -- opened any other way
+H.RunTimers()
+check(ProfessionsFrame:GetTab() == 1, "waits while the window doesn't know its profession yet")
+H.professionUnknown = nil
+ProfessionsFrame:UpdateTabs()
+check(ProfessionsFrame:GetTab() == 2, "then opens to ours")
+tab:Close()
+-- Opened to another profession, the window never asks for our tab: nothing is left over for later.
+H.professionID = 185
+C_TradeSkillUI.OpenTradeSkill(185)
+H.RunTimers()
+tab:Close()
+H.professionID, opensTo = nil, "native"
+C_TradeSkillUI.OpenTradeSkill(356)
+H.RunTimers()
+check(ProfessionsFrame:GetTab() == 1, "another profession first: no leftover switch to ours")
+tab:Close()
+opensTo = "ours"
+ProfessionsFrame.tab = 1
+ProfessionsFrame.changingTabs = true
+C_TradeSkillUI.OpenTradeSkill(356)
+check(ProfessionsFrame:GetTab() == 1, "switch dropped mid tab change")
+ProfessionsFrame.changingTabs = nil
+H.RunTimers()
+check(ProfessionsFrame:GetTab() == 2, "a dropped switch is tried again next frame")
+tab:Close()
+ProfessionsFrame.tab = 1
+ProfessionsFrame.changingTabs = true
+C_TradeSkillUI.OpenTradeSkill(356)
+tab:Close()
+ProfessionsFrame.changingTabs = nil
+ProfessionsFrame.shown = true
+ProfessionsFrame:UpdateTabs()
+H.RunTimers()
+check(ProfessionsFrame:GetTab() == 1 and not tab.pending, "closing forgets a switch still being retried")
+ProfessionsFrame.shown = false
+H.noFishing = true
+check(tab:Open() == false and not tab.pending, "Open: false when the window won't open")
+H.noFishing = nil
+local early = ProfessionTab:New({ profession = 356, name = "Second", opensTo = function() return "native" end,
+	createPage = function(pf) return CreateFrame("Frame", nil, pf) end })
+check(early.frame == ProfessionsFrame and early.tabID == 3, "a tab made after the window's code loads attaches at once")
+
 -- Harness fakes ------------------------------------------------------------------------------------------
 -- A hidden frame runs its HookScript OnHide too; ProfessionsFrame:SetTab does nothing mid tab change.
 local hooked = CreateFrame("Frame")
