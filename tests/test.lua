@@ -1,0 +1,307 @@
+-- Core's own tests, on the family harness (tools/test/harness.lua).
+-- From the repo root: luajit tests/test.lua
+local here = (arg[0]:gsub("\\", "/"):match("^(.*)/") or ".")
+local H = dofile(here .. "/../tools/test/harness.lua")
+local check = H.check
+local FIXTURES = here .. "/fixtures"
+local TEST = { dir = FIXTURES .. "/XpieUI-Test" }
+local TOONEW = { dir = FIXTURES .. "/XpieUI-TooNew" }
+
+local function chatHas(text)
+	for _, line in ipairs(H.chat) do
+		if line:find(text, 1, true) then return true end
+	end
+	return false
+end
+
+-- Init: one global, API version, library registry ---------------------------------------------------
+local ns = H.Load({ TEST })
+check(type(XpieUI) == "table" and XpieUI.API == 1, "XpieUI global with API 1")
+check(XpieUI.version == "dev", "unpackaged version reads dev")
+for _, name in ipairs({ "Locale", "Addon", "DB", "Slash", "Settings", "Format", "ItemCache", "Keys", "Style" }) do
+	check(XpieUI:Lib(name, 1) ~= nil, "lib " .. name .. " v1 registered")
+end
+H.chat = {}
+check(XpieUI:Lib("Format", 2) == nil, "too-old lib returns nil")
+check(chatHas("library Format 2 is needed"), "and warns")
+local warnings = #H.chat
+XpieUI:Lib("Format", 2)
+check(#H.chat == warnings, "the warning prints once")
+check(XpieUI:Lib("Nope", 1) == nil, "unknown lib is nil")
+check(XpieUI:RegisterLib("Format", 1, {}) == XpieUI:Lib("Format", 1), "re-registering the same version keeps the first")
+
+-- Addon: NewAddon, saved data, events, messages ----------------------------------------------------------
+local T = ns["XpieUI-Test"].T
+check(T and XpieUI:GetAddon("test") == T, "GetAddon finds the addon")
+check(T.title == "XpieUI: Test" and T.folder == "XpieUI-Test" and T.version == "dev", "addon fields")
+check(T.seen.dbReady, "DB_READY after saved data is set up")
+check(XpieTest_DB.settings.size == 12 and XpieTest_DB.settings.nested.on == true, "account defaults applied")
+check(XpieTest_DB.schemaVersion == 2, "fresh data starts at the current schema")
+check(XpieTest_CharDB.sessions and XpieTest_CharDB.schemaVersion == 1, "character data with its own schema")
+check(T.db == XpieTest_DB and T.charDB == XpieTest_CharDB and T.dbWritable, "db handles, writable")
+check(T.seen.login, "addon's own game event handler (PLAYER_LOGIN)")
+check(XpieUI:GetAddon("core") and XpieUI_CoreDB.debug == false, "Core is an addon too, with its saved data")
+
+-- Other addons loading reach every family addon as the ADDON_LOADED message
+H.Event("ADDON_LOADED", "Blizzard_Professions")
+check(T.seen.otherLoaded == "Blizzard_Professions", "ADDON_LOADED message for other addons")
+
+-- Messages: local, then family-wide with the addon's id as prefix
+local core = XpieUI:GetAddon("core")
+local heard
+core:On("test.PING", function(self, n) heard = { self = self, n = n } end)
+T:Fire("PING", 5)
+check(T.seen.localPing == 5, "local message")
+check(heard and heard.n == 5 and heard.self == core, "family message test.PING reaches another addon, as itself")
+T.seen.localPing = nil
+core:Fire("PING", 6)
+check(T.seen.localPing == nil, "another addon's local message doesn't leak")
+
+-- Print and Debug
+H.chat = {}
+T:Print("hello")
+check(H.LastChat():find("XpieUI: Test", 1, true) and H.LastChat():find("hello", 1, true), "Print uses the title")
+T:Debug("hidden")
+check(#H.chat == 1, "debug off: nothing")
+T.debugMode = true
+T:Debug("own switch")
+check(H.LastChat():find("own switch", 1, true), "addon's own debug switch")
+T.debugMode = nil
+H.Xui("debug")
+check(XpieUI_CoreDB.debug == true, "/xui debug turns the family switch on")
+T:Debug("family switch")
+check(H.LastChat():find("family switch", 1, true), "family debug switch prints for every addon")
+H.Xui("debug")
+check(XpieUI_CoreDB.debug == false, "/xui debug again turns it off")
+
+-- IsSecret
+check(T.IsSecret(5) == false and XpieUI.IsSecret("x") == false, "IsSecret without secret values")
+_G.issecretvalue = function(v) return v == "secret" end
+check(T.IsSecret("secret") == true, "IsSecret with the game's issecretvalue")
+_G.issecretvalue = nil
+
+-- Too-new addon: one chat line, stays off; the others are fine
+H.chat = {}
+local ns2 = H.Load({ TOONEW, TEST })
+check(ns2["XpieUI-TooNew"].off and not ns2["XpieUI-TooNew"].on, "addon needing a newer API stays off")
+check(chatHas("XpieUI: Too New needs a newer XpieUI: Core."), "with one chat line")
+check(XpieUI:GetAddon("toonew") == nil and ns2["XpieUI-Test"].T, "not registered; the next addon still loads")
+
+-- DB: migrations, newer data, defaults never overwrite ------------------------------------------------
+XpieTest_DB = { schemaVersion = 1, oldName = 16, list = { 1, 2 } }
+XpieTest_CharDB = nil
+ns = H.Load({ TEST })
+T = ns["XpieUI-Test"].T
+check(XpieTest_DB.settings.size == 16 and XpieTest_DB.oldName == nil, "migration 2 ran")
+check(XpieTest_DB.schemaVersion == 2, "schema stored")
+check(#XpieTest_DB.list == 2, "defaults don't overwrite saved values")
+check(XpieTest_DB.settings.nested.on == true, "defaults fill nested tables")
+
+H.chat = {}
+XpieTest_DB = { schemaVersion = 9, settings = { size = 30 } }
+ns = H.Load({ TEST })
+T = ns["XpieUI-Test"].T
+check(not T.dbWritable, "data from a newer schema: not writable")
+check(XpieTest_DB.schemaVersion == 9 and XpieTest_DB.settings.nested == nil, "and left untouched")
+check(chatHas("newer version of the addon"), "with a chat line")
+XpieTest_DB = nil
+
+local DB = XpieUI:Lib("DB", 1)
+_G.Plain_DB = nil
+local plain, ok = DB:Setup("Plain_DB", { defaults = { a = 1 } })
+check(ok and plain.a == 1 and plain.schemaVersion == 1 and _G.Plain_DB == plain, "DB:Setup on its own")
+
+-- Slash: /xui routes --------------------------------------------------------------------------------------
+ns = H.Load({ TEST })
+T = ns["XpieUI-Test"].T
+H.Xui("test")
+check(T.seen.slash == "", "/xui test calls the handler with nothing")
+H.Xui("testLog extra Words")
+check(T.seen.slash == "log extra Words", "/xui testLog extra Words: command lowercased, args kept")
+H.Xui("TEST log")
+check(T.seen.slash == "log", "/xui TEST log: case-insensitive, spaced form")
+H.chat = {}
+H.Xui("nothing")
+check(chatHas("/xui test - XpieUI: Test"), "unknown name lists the addons")
+H.chat = {}
+H.Xui("list")
+check(chatHas("/xui test - XpieUI: Test") and chatHas("/xui debug"), "/xui list")
+H.openedCategory = nil
+H.Xui("")
+check(H.openedCategory == XpieUI.Settings.root:GetID(), "/xui alone opens the XpieUI page")
+-- Without OnSlash the route opens the addon's settings page
+T.OnSlash = nil
+H.Xui("test")
+check(H.openedCategory == T.settingsCategory:GetID(), "no OnSlash: /xui test opens its page")
+-- Longest name wins
+local Slash = XpieUI:Lib("Slash", 1)
+local got
+Slash:Register("te", "short", function(msg) got = "te:" .. msg end)
+Slash:Register("test2", "longer", function(msg) got = "test2:" .. msg end)
+H.Xui("test2go")
+check(got == "test2:go", "longest registered name wins")
+H.Xui("tex")
+check(got == "te:x", "shorter name still routes")
+
+-- Settings: tree, registration at login, controls ------------------------------------------------------
+ns = H.Load({ TEST })
+T = ns["XpieUI-Test"].T
+local S = XpieUI.Settings
+check(#H.addOnCategories == 1 and H.addOnCategories[1] == S.root, "only the XpieUI root goes to the AddOns list")
+check(S.root.name == "XpieUI", "root named XpieUI")
+check(S.root.subcategories[1] == "Test", "addon page under XpieUI, named without the prefix")
+check(T.settingsCategory.subcategories[1] == "Test Log", "subpage under the addon page")
+S:RegisterRoot()
+check(#H.addOnCategories == 1, "registering the root twice is ignored")
+check(H.settings.XPIEUI_TEST_ON and H.settings.XPIEUI_TEST_ON.kind == "checkbox", "variables are prefixed with the addon id")
+H.settings.XPIEUI_TEST_ON.set(false)
+check(XpieTest_DB.settings.nested.on == false and H.settings.XPIEUI_TEST_ON.get() == false, "proxy get/set")
+T:OpenSettings("log")
+check(H.categoriesByID[H.openedCategory].name == "Test Log", "OpenSettings(key) opens the subpage")
+T:OpenSettings("nope")
+check(H.openedCategory == T.settingsCategory:GetID(), "unknown key opens the addon page")
+-- Root page: Debug, Font, Text size
+local rootHeaders = {}
+for _, init in ipairs(S.rootLayout.initializers) do
+	if init.header then rootHeaders[#rootHeaders + 1] = init.header end
+end
+check(table.concat(rootHeaders, ",") == "General,Text", "root page headers")
+check(H.settings.XPIEUI_CORE_DEBUG.kind == "checkbox", "Debug checkbox")
+check(H.settings.XPIEUI_CORE_FONT_FACE.kind == "dropdown", "Font dropdown")
+check(#H.settingsOptions.XPIEUI_CORE_FONT_FACE == 5 and H.settingsOptions.XPIEUI_CORE_FONT_FACE[1].value == "default",
+	"font choices: game default first, then the game's own fonts")
+local size = H.settings.XPIEUI_CORE_FONT_SIZE
+check(size.kind == "slider" and size.options.low == -2 and size.options.high == 4, "text size -2..+4")
+check(size.options.format(2) == "+2" and size.options.format(-1) == "-1" and size.options.format(0) == "0", "size label")
+-- Dropdown/slider/button/color helpers
+local cat, layout = S:RegisterSubpage(T, "other", "Other")
+local value = "a"
+S:Dropdown(T, cat, "PICK", "Pick", "a", function() return value end, function(v) value = v end, { { "a", "A" }, { "b", "B" } })
+check(#H.settingsOptions.XPIEUI_TEST_PICK == 2 and H.settingsOptions.XPIEUI_TEST_PICK[2].label == "B", "dropdown choices")
+local clicked
+S:Button(layout, "Reset it", "Reset", function() clicked = true end)
+H.settingsButtons["Reset it"]()
+check(clicked, "button")
+local color = { r = 1, g = 0, b = 0 }
+S:ColorButton(layout, "Color", "Choose...", function() return color end, function(r, g, b) color = { r = r, g = g, b = b } end)
+H.settingsButtons.Color()
+H.PickColor(0, 1, 0)
+check(color.g == 1, "color picker applies live")
+H.colorPicker.cancelFunc({ r = 1, g = 0, b = 0 })
+check(color.r == 1 and color.g == 0, "cancel restores")
+local okDup = pcall(S.Checkbox, S, T, cat, "ON", "On again", true, function() end, function() end)
+check(not okDup, "the same variable twice is caught (harness)")
+
+-- Settings when an addon loads after login (load on demand): its page still attaches
+local late = XpieUI:NewAddon("late", { folder = "XpieUI-Late", title = "XpieUI: Late" })
+H.Event("ADDON_LOADED", "XpieUI-Late")
+S:RegisterAddonPage(late)
+check(S.root.subcategories[#S.root.subcategories] == "Late", "late page attaches under XpieUI")
+
+-- Format -------------------------------------------------------------------------------------------------
+local Format = XpieUI:Lib("Format", 1)
+check(Format.Duration(75) == "1:15" and Format.Duration(3725) == "1:02:05" and Format.Duration(-3) == "0:00", "Duration")
+check(Format.Date(0):match("^%d%d/%d%d/%d%d%d%d$"), "Date DD/MM/YYYY")
+check(Format.DateTime(0):match("^%d%d/%d%d/%d%d%d%d %d%d:%d%d$"), "DateTime")
+check(Format.Number(1234567) == "1,234,567" and Format.Number(999) == "999" and Format.Number(-1234.5) == "-1,234.5", "Number")
+_G.BreakUpLargeNumbers = function() return "game" end
+check(Format.Number(5) == "game", "uses the game's BreakUpLargeNumbers")
+_G.BreakUpLargeNumbers = nil
+
+-- ItemCache ----------------------------------------------------------------------------------------------
+local ItemCache = XpieUI:Lib("ItemCache", 1)
+local realName = C_Item.GetItemNameByID
+local cached = {}
+C_Item.GetItemNameByID = function(id) return cached[id] end
+local requested
+C_Item.RequestLoadItemDataByID = function(id) requested = id end
+local got1, got2
+check(ItemCache:Name(6303, function(name) got1 = name end) == nil and requested == 6303, "uncached: nil and requested")
+ItemCache:Name(6303, function(name) got2 = name end)
+local batches = {}
+XpieUI:GetAddon("core"):On("core.ITEMS_LOADED", function(_, ids) batches[#batches + 1] = ids end)
+cached[6303] = "Raw Slitherskin Mackerel"
+H.Event("GET_ITEM_INFO_RECEIVED", 6303, true)
+H.Event("GET_ITEM_INFO_RECEIVED", 6291, true)
+check(got1 == "Raw Slitherskin Mackerel" and got2 == got1, "callbacks run when the name arrives")
+check(#batches == 0, "batch waits")
+H.RunTimers()
+check(#batches == 1 and #batches[1] == 2 and batches[1][1] == 6291, "one batched ITEMS_LOADED with both items")
+local now
+check(ItemCache:Name(6303, function(name) now = name end) == "Raw Slitherskin Mackerel" and now, "cached: at once")
+C_Item.GetItemNameByID = realName
+
+-- Keys ---------------------------------------------------------------------------------------------------
+local Keys = XpieUI:Lib("Keys", 1)
+check(Keys.NormalizeKey("<shift-f>") == "SHIFT-F", "NormalizeKey <shift-f>")
+check(Keys.NormalizeKey("Shift - Button4") == "SHIFT-BUTTON4", "NormalizeKey spaces")
+check(Keys.NormalizeKey("space") == "SPACE", "NormalizeKey space")
+check(Keys.NormalizeKey("shift") == nil and Keys.NormalizeKey("") == nil and Keys.NormalizeKey("a+b") == nil
+	and Keys.NormalizeKey("F-SHIFT") == nil, "NormalizeKey rejects")
+local runs = {}
+check(XpieUI:RunOutOfCombat(function() runs[#runs + 1] = "now" end), "out of combat: runs now")
+H.combat = true
+XpieUI:RunOutOfCombat(function() runs[#runs + 1] = "a1" end, "a")
+XpieUI:RunOutOfCombat(function() runs[#runs + 1] = "b" end)
+XpieUI:RunOutOfCombat(function() runs[#runs + 1] = "a2" end, "a")
+check(#runs == 1, "in combat: queued")
+local owner = {}
+Keys:SetOverrides(owner, { { key = "SPACE", click = "MyButton" }, { key = "F", command = "INTERACTTARGET" } })
+check(H.bindings.SPACE == nil, "bindings wait for combat to end")
+H.combat = false
+H.Event("PLAYER_REGEN_ENABLED")
+check(table.concat(runs, ",") == "now,a2,b", "after combat: in order, a tagged call replaced by its newest")
+check(H.bindings.SPACE == "CLICK MyButton" and H.bindings.F == "INTERACTTARGET", "override bindings applied")
+Keys:SetOverrides(owner, nil)
+check(next(H.bindings) == nil, "empty list clears")
+
+-- Style --------------------------------------------------------------------------------------------------
+ns = H.Load({ TEST })
+T = ns["XpieUI-Test"].T
+local Style = XpieUI:Lib("Style", 1)
+check(XpieUI_Font_header and XpieUI_Font_header.copied == GameFontNormalLarge, "header copies GameFontNormalLarge")
+check(XpieUI_Font_body.copied == GameFontHighlight and XpieUI_Font_small.copied == GameFontHighlightSmall
+	and XpieUI_Font_number.copied == NumberFontNormal, "body, small, number copy Blizzard's objects")
+local p, s, f = XpieUI_Font_number:GetFont()
+check(p == "Fonts\\ARIALN.TTF" and s == 14 and f == "OUTLINE", "default: identical to the Blizzard font")
+local fs = CreateFrame("Frame"):CreateFontString()
+Style:ApplyFont(fs, "header")
+check(fs.fontObject == XpieUI_Font_header, "ApplyFont sets the font object")
+local logOffset = 2
+local custom = Style:CreateFont("XpieTest_LogFont", "body", function() return logOffset end)
+check(select(2, custom:GetFont()) == 14, "addon font: family body 12 + its own offset 2")
+T.seen.styleChanged = 0
+local core2 = XpieUI:GetAddon("core")
+H.settings.XPIEUI_CORE_FONT_SIZE.set(3)
+check(XpieUI_CoreDB.font.sizeOffset == 3, "size offset saved")
+check(select(2, XpieUI_Font_header:GetFont()) == 19 and select(2, XpieUI_Font_small:GetFont()) == 13, "offset applies to every role")
+check(select(2, custom:GetFont()) == 17, "addon font follows the family size live")
+check(T.seen.styleChanged == 1, "core.STYLE_CHANGED fired")
+H.settings.XPIEUI_CORE_FONT_FACE.set("morpheus")
+check(XpieUI_Font_body:GetFont() == "Fonts\\MORPHEUS.TTF" and custom:GetFont() == "Fonts\\MORPHEUS.TTF", "face applies to all")
+core2:SetFont(nil, 99)
+check(XpieUI_CoreDB.font.sizeOffset == 4, "offset clamped")
+-- After a reload the saved setting applies
+ns = H.Load({ TEST })
+check(XpieUI_Font_body:GetFont() == "Fonts\\MORPHEUS.TTF" and select(2, XpieUI_Font_body:GetFont()) == 16, "saved font applies at load")
+-- Non-Latin client: only Game default, and a saved face falls back to the game's font
+H.locale = "koKR"
+ns = H.Load({ TEST })
+check(#H.settingsOptions.XPIEUI_CORE_FONT_FACE == 1, "koKR: only Game default offered")
+check(XpieUI_Font_body:GetFont() == "Fonts\\FRIZQT__.TTF", "koKR: saved Latin face ignored, game font kept")
+H.locale = "enUS"
+check(Style.colors.header == NORMAL_FONT_COLOR and Style.colors.value == HIGHLIGHT_FONT_COLOR, "Blizzard colors")
+XpieUI_CoreDB.font = { face = "default", sizeOffset = 0 }
+
+-- Locale -------------------------------------------------------------------------------------------------
+local L = XpieUI:Lib("Locale", 1):New()
+check(L["Hello there"] == "Hello there", "missing key falls back to English")
+L["Hi"] = "Salut"
+check(L["Hi"] == "Salut", "translation wins")
+
+-- core-path.lua ------------------------------------------------------------------------------------------
+local resolve = dofile(here .. "/../tools/core-path.lua")
+local okPath, err = pcall(resolve, here .. "/fixtures")
+check(not okPath and tostring(err):find("XpieUI-Core not found next to this repo", 1, true), "core-path: clear message when missing")
+
+io.write(("ALL %d CHECKS PASS\n"):format(H.passed))
