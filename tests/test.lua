@@ -569,6 +569,58 @@ guide:SetPage({ title = "Recipe", sections = { { lines = { "Cooking" } } } })
 check(#guide.rows == 2 and guide.pool[3].shown == false and guide.pool[6].shown == false and guide.background == "questbg-parchment",
 	"guide card: a shorter page hides the extra lines; default parchment")
 
+-- Settings v2: key binding rows and key buttons ----------------------------------------------------------
+do
+	local S2 = XpieUI:Lib("Settings", 2)
+	check(S2 ~= nil, "Settings v2")
+	local layout = { initializers = {} }
+	function layout:AddInitializer(init) self.initializers[#self.initializers + 1] = init end
+	H.bindingActions = { "XPIETEST_TOGGLE" }
+	check(S2:Keybinding(layout, "XPIETEST_TOGGLE") and layout.initializers[1].binding == "XPIETEST_TOGGLE",
+		"Keybinding: Blizzard's binding row for a Bindings.xml action")
+	check(S2:Keybinding(layout, "XPIETEST_UNKNOWN") == nil and #layout.initializers == 1, "Keybinding: an unknown action adds nothing")
+
+	local key = "SPACE"
+	S2:KeyButton(layout, "Test key", function() return key end, function(k) key = k end)
+	local text = H.settingsButtonText["Test key"]
+	check(type(text) == "function" and text() == "SPACE", "KeyButton shows the key")
+	local button = { SetText = function(self, t) self.text = t end, GetFrameLevel = function() return 1 end }
+	H.settingsButtons["Test key"](button, "LeftButton")
+	check(button.text == "Press a key", "KeyButton: a click waits for a key")
+	S2.CaptureInput("LSHIFT")
+	check(key == "SPACE" and button.text == "Press a key", "a modifier on its own: still waiting")
+	H.modifiers = "SHIFT-"
+	S2.CaptureInput("F")
+	H.modifiers = ""
+	check(key == "SHIFT-F" and button.text == "SHIFT-F", "Shift+F becomes SHIFT-F and the button shows it")
+	H.settingsButtons["Test key"](button, "LeftButton")
+	S2.CaptureInput("Button4")
+	check(key == "BUTTON4", "a side mouse button binds")
+	H.settingsButtons["Test key"](button, "LeftButton")
+	S2.CaptureInput("ESCAPE")
+	check(key == "BUTTON4" and button.text == "BUTTON4", "Escape cancels")
+	H.settingsButtons["Test key"](button, "LeftButton")
+	S2.CaptureInput("RightButton")
+	check(key == nil and button.text == "Not Bound", "right-click clears it")
+	H.combat = true
+	button.text = nil
+	H.settingsButtons["Test key"](button, "LeftButton")
+	check(button.text == nil, "no key capture in combat")
+	H.combat = false
+	H.bindingActions = {}
+end
+
+-- Notify --------------------------------------------------------------------------------------------------
+do
+	local Notify = XpieUI:Lib("Notify", 1)
+	H.chat, H.alerts, H.systemLines = {}, {}, {}
+	Notify.Alert("Fishing mode on.")
+	check(H.alerts[1] == "Fishing mode on." and #H.chat == 0, "Notify.Alert: the middle of the screen, not chat")
+	Notify.System("You stopped fishing.")
+	check(H.chat[1] == "You stopped fishing." and H.systemLines[1].r == 1 and H.systemLines[1].b == 0,
+		"Notify.System: a chat line in the system color, no prefix")
+end
+
 -- Map ---------------------------------------------------------------------------------------------------
 local Map = XpieUI:Lib("Map", 1)
 check(Map.GetZoneMapID(469) == 27, "a sub-zone map climbs to its zone (New Tinkertown -> Dun Morogh)")

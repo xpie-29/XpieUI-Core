@@ -4,6 +4,10 @@ Breaking changes for addons bump `XpieUI.API` and get an entry here (see `docs/X
 
 ## Unreleased: API 1
 
+- `Settings` v2: `S:Keybinding(layout, action)` puts Blizzard's own key binding row for a Bindings.xml action on an addon's page (saved when the settings panel closes, like any binding); `S:KeyButton(layout, name, getKey, setKey, tooltip)` is a settings button for a key the addon binds itself: click, then press a key or side mouse button (Shift/Ctrl/Alt held count), right-click clears, Escape cancels; not in combat.
+- `Notify` v1, for the "no XpieUI in game" rule: `Notify.Alert(text)` (yellow, middle of the screen, UIErrorsFrame) and `Notify.System(text)` (a chat line in the system color), with no prefix.
+- Harness: binding rows (`H.bindingActions`), key chords (`H.modifiers`), settings button text (`H.settingsButtonText`), `H.alerts`, and system chat lines in `H.chat` and `H.systemLines`.
+
 - `Addon` v2: `XpieUI:NewAddon` takes `libs = { Name = minVersion, ... }`. If any is missing or too old, the addon stays off with the same single chat line as a too-low `needs` ("<title> needs a newer XpieUI: Core."), instead of a Lua error. With `/xui debug` on, it also says which lib.
 
 - UI: `GuideCard` v1, a field-guide page in a window of its own beside another (Fishing For Fun's journal cards): Blizzard's quest parchment (`questbg-fishing`, `questbg-cooking`, ...; default `questbg-parchment`), the quest frame's fonts (`QuestTitleFont`, `QuestFont`, `QuestFontNormalSmall`) and `GetMaterialTextColors("Parchment")` ink. A page is data: title, icon, status, and sections with optional headings and muted lines; it scrolls with the mouse wheel. Harness: the quest fonts, `GetMaterialTextColors`, and font strings record `SetTextColor`.
