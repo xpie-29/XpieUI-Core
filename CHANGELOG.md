@@ -4,6 +4,8 @@ Breaking changes for addons bump `XpieUI.API` and get an entry here (see `docs/X
 
 ## Unreleased: API 1
 
+- UI (step 2a, from Fishing For Fun's fishing log): `StatsList` v1, a scrolling list of collapsible Reputation-style sections with stats-pane rows; `Window` v1, a ButtonFrameTemplate window that remembers its place and size, with Blizzard's corner grip and a lock.
+
 - First version. Libraries: `Addon`, `Slash`, `DB`, `Settings`, `Locale`, `Format`, `ItemCache`, `Keys` and `Style`, all v1.
 - The XpieUI settings page has Debug, Font and Text size.
 - `/xui` opens the XpieUI page, `/xui list` lists the family addons, and `/xui debug` turns the family debug switch on or off.

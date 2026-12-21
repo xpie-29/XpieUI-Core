@@ -307,6 +307,81 @@ check(select(2, sized:GetFont()) == 18 + XpieUI_CoreDB.font.sizeOffset, "a size 
 check(Style.colors.header == NORMAL_FONT_COLOR and Style.colors.value == HIGHLIGHT_FONT_COLOR, "Blizzard colors")
 XpieUI_CoreDB.font = { face = "default", sizeOffset = 0 }
 
+-- StatsList ----------------------------------------------------------------------------------------------
+local StatsList = XpieUI:Lib("StatsList", 1)
+check(StatsList.Label("Pole") == "Pole:", "Label: Blizzard's \"%s:\"")
+local listHeader, listText = H.FakeFont("XpieTest_ListHeader", nil, 12), H.FakeFont("XpieTest_ListText", nil, 12)
+local spacing, collapsedSections = 8, {}
+local list = StatsList:Create(CreateFrame("Frame"), { fonts = { header = listHeader, text = listText },
+	spacing = function() return spacing end, collapsed = function() return collapsedSections end })
+local metrics = list:GetMetrics()
+check(metrics.header == 26 and metrics.row == 20, "line heights: font + spacing (headers + 6, at least 16)")
+local sections = {
+	{ id = "a", title = "Alpha", rows = {
+		{ left = "plain" },
+		{ left = StatsList.Label("Pole"), right = "Rod", extra = "+5", stat = true },
+		{ cells = { { left = "Time:", right = "1:00" }, { left = "Casts:", right = "3" } } },
+	} },
+	{ id = "b", title = "Beta", rows = { { left = "2 x Fish", right = "1.5 lb" } } },
+}
+list:SetSections(sections)
+check(#H.listRows == 6 and H.listRows[1].data.header and H.listRows[1].frame.Name.text == "Alpha", "headers and rows")
+check(H.listRows[1].extent == 26 and H.listRows[2].extent == 20, "heights from GetMetrics")
+check(not H.listRows[2].data.stripe and H.listRows[3].data.stripe and not H.listRows[4].data.stripe, "every other row striped")
+local statRow = H.listRows[3].frame
+check(statRow.Right.justify == "LEFT" and statRow.Extra.shown and statRow.Extra.points.RIGHT[1] == statRow
+	and statRow.Right.points.RIGHT[1] == statRow.Extra, "stat row: value after its label, extra whole at the right edge")
+check(H.listRows[4].frame.Left.text == "Time: 1:00" and H.listRows[4].frame.Left2.text == "Casts: 3", "two columns")
+check(H.listRows[6].frame.Right.justify == "RIGHT" and H.listRows[6].frame.Right.text == "1.5 lb", "plain row: value at the right")
+for _, row in ipairs(H.listRows) do
+	check(row.data.header and row.frame.Name or row.frame.Left and not rawget(row.frame.Left, "isTexture"), "header and row frames never mix")
+end
+H.listRows[1].frame.scripts.OnClick(H.listRows[1].frame)
+check(collapsedSections.a == true and #H.listRows == 3 and H.listRows[1].data.collapsed, "a header click collapses its section")
+H.listRows[1].frame.scripts.OnClick(H.listRows[1].frame)
+check(collapsedSections.a == nil and #H.listRows == 6, "and opens it again")
+spacing = 0
+list:Redraw()
+check(H.listRows[2].extent == 12, "Redraw: new spacing")
+local toggledID
+local list2 = StatsList:Create(CreateFrame("Frame"), { fonts = { header = listHeader, text = listText },
+	onToggle = function(id) toggledID = id end })
+list2:SetSections(sections)
+H.listRows[1].frame.scripts.OnClick(H.listRows[1].frame)
+check(toggledID == "a" and list2:Collapsed().a == true, "onToggle tells the owner; no collapsed table given: the list keeps one")
+
+-- Window -------------------------------------------------------------------------------------------------
+local Window = XpieUI:Lib("Window", 1)
+local saved = {}
+local win = Window:Create("XpieTest_Window", { title = "Test", width = 330, height = 440, minWidth = 260, minHeight = 200,
+	maxWidth = 600, maxHeight = 900, point = { "RIGHT", "RIGHT", -60, 80 }, saved = function() return saved end })
+check(_G.XpieTest_Window == win and win.template == "ButtonFrameTemplate" and not win:IsShown(), "named, Blizzard frame, starts hidden")
+local size, place
+win.SetSize = function(_, w, h) size = { w, h } end
+win.SetPoint = function(_, ...) place = { ... } end
+win:RestorePlace()
+check(size[1] == 330 and size[2] == 440 and place[1] == "RIGHT" and place[3] == "RIGHT" and place[4] == -60, "default size and place")
+saved.width, saved.height, saved.point, saved.relativePoint, saved.x, saved.y = 9999, 10, "TOPLEFT", "TOPLEFT", 5, -5
+win:RestorePlace()
+check(size[1] == 600 and size[2] == 200 and place[1] == "TOPLEFT" and place[4] == 5, "saved place; size kept within bounds")
+win.resizeButton.resizeStoppedCallback()
+check(saved.width == 300 and saved.height == 400 and saved.point == "CENTER", "resizing saves size and place")
+local moving
+win.StartMoving = function() moving = true end
+local gripShown
+win.resizeButton.SetShown = function(_, v) gripShown = v end
+saved.locked = true
+win:ApplyLock()
+win.scripts.OnDragStart(win)
+check(gripShown == false and not moving, "locked: no grip, no dragging")
+saved.locked = nil
+win:ApplyLock()
+win.scripts.OnDragStart(win)
+check(gripShown == true and moving, "unlocked: grip and dragging")
+saved.locked = true
+win:ResetPlace()
+check(saved.point == nil and saved.width == nil and saved.locked == true and size[1] == 330, "reset forgets place and size, keeps the lock")
+
 -- Harness fakes ------------------------------------------------------------------------------------------
 -- A hidden frame runs its HookScript OnHide too; ProfessionsFrame:SetTab does nothing mid tab change.
 local hooked = CreateFrame("Frame")

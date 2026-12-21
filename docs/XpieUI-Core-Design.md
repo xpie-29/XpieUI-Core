@@ -259,6 +259,7 @@ There is one branch and PR per step in **each** repo. Note whether each step nee
 - **Done when** FFF behaves exactly as before, its tests pass with the harness loading Core first, disabling Core gives "Dependency missing", and changing the XpieUI font re-skins the Fishing Log live.
 
 **Step 2: UI pieces** (in `XpieUI-Core/UI/`)
+- **2a built:** `UI/StatsList.lua` (rows 1) and `UI/Window.lua` (2). Font size and line spacing stay the addon's settings: StatsList takes its fonts (Style:CreateFont objects) and a spacing function and sizes its lines from them. 2b is the journal pieces (3, 4, 5).
 1. **Stats-pane rows:** section headers, alternating stripes, left-justified "Label: value" and a right-pinned value
 2. **Window chrome:** saved position, lock, resize grip, and font size and line spacing (using Style)
 3. **Collection grid and striped list column**, in the Toy Box style
