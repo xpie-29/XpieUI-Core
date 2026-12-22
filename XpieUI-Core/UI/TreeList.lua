@@ -5,7 +5,9 @@
 -- Checked against Blizzard's 12.1.7 UI source (Gethe/wow-ui-source, live = 12.1.7 (71586)), Blizzard_AuctionHouseUI:
 --   AuctionCategoryButtonTemplate and AuctionHouseFilterButton_SetUp (Mainline/Shared CategoriesList) live in a
 --   load-on-demand addon that only loads at an auctioneer, so the art and measurements are copied, not inherited:
---   List: AuctionHouseCategoriesListTemplate, an InsetFrameTemplate with auctionhouse-background-categories at 3,-3;
+--   List: AuctionHouseCategoriesListTemplate, an InsetFrameTemplate with a background at 3,-3 (not the Auction House's
+--     auctionhouse-background-categories, which has its own art at the bottom: Professions-background-summarylist,
+--     as CollectionGrid's list, Jeremy 2026-12-22);
 --     a WowScrollBoxList 3,-6 to -25,2 and a MinimalScrollBar 6 to its right; CreateScrollBoxListLinearView with
 --     left padding 3 and no spacing; rows 21 tall (the template's size).
 --   Level 1 (category): auctionhouse-nav-button (TOPLEFT -2,0, 4 wider than the row, 32 tall), -select (ADD) and
@@ -450,7 +452,7 @@ function TreeList:Create(parent, opts)
 	bar:SetHideIfUnscrollable(true)
 	-- The categories background, under the rows (from the inset's corner to the scroll box's right edge).
 	local background = frame:CreateTexture(nil, "BACKGROUND", nil, -1)
-	background:SetAtlas("auctionhouse-background-categories")
+	background:SetAtlas("Professions-background-summarylist")
 	background:SetPoint("TOPLEFT", 3, -3)
 	background:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, 0)
 	local view = CreateScrollBoxListLinearView()

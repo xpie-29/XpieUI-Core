@@ -649,6 +649,9 @@ local got, hidden, shown = H.gridCells[1].frame, H.gridCells[2].frame, H.gridCel
 check(got.Name.text == "Trout" and got.Name.fontObject == "GameFontNormalSmall2" and got.Sub.text == "Best 2 lb" and got.Sub.shown,
 	"collected: gold name, second line")
 check(hidden.Name.text == "" and hidden.Sub.shown == false and hidden.Name.fontObject == "GameFontDisableSmall2", "uncollected: no name")
+check(got.Border.anchor[2] == got.Icon and got.Border.anchor[5] == -40 / 42,
+	"the collected border sits 1 (at 42) below the icon's center, so its window frames the icon")
+check(hidden.Border.anchor[2] == hidden.Icon and hidden.Border.anchor[5] == 0, "the uncollected border is centered")
 check(shown.Name.text == "Pike" and shown.Name.fontObject == "GameFontDisableSmall2", "revealed: its name, grayed")
 hidden.scripts.OnEnter(hidden)
 hidden.scripts.OnClick(hidden)
