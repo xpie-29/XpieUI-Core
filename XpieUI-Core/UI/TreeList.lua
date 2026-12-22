@@ -1,13 +1,13 @@
 -- TreeList: a nested navigation list in the look of the Auction House's category list (its Buy tab's left side:
 -- Weapons > One-Handed > One-Handed Axes), for any page's sidebar. Made for Fishing For Fun's Atlas
--- (landmass > zone > fishing area). Version 2: version 1 had the profession recipe list's look (Jeremy: "modeled
+-- (landmass > zone > fishing area). Version 2: version 1 had the profession recipe list's look (Xpie: "modeled
 -- after the left side panel navigation on the auction house").
 -- Checked against Blizzard's 12.1.7 UI source (Gethe/wow-ui-source, live = 12.1.7 (71586)), Blizzard_AuctionHouseUI:
 --   AuctionCategoryButtonTemplate and AuctionHouseFilterButton_SetUp (Mainline/Shared CategoriesList) live in a
 --   load-on-demand addon that only loads at an auctioneer, so the art and measurements are copied, not inherited:
 --   List: AuctionHouseCategoriesListTemplate, an InsetFrameTemplate with a background at 3,-3 (not the Auction House's
 --     auctionhouse-background-categories, which has its own art at the bottom: Professions-background-summarylist,
---     as CollectionGrid's list, Jeremy 2026-12-22);
+--     as CollectionGrid's list, Xpie 2026-12-22);
 --     a WowScrollBoxList 3,-6 to -25,2 and a MinimalScrollBar 6 to its right; CreateScrollBoxListLinearView with
 --     left padding 3 and no spacing; rows 21 tall (the template's size).
 --   Level 1 (category): auctionhouse-nav-button (TOPLEFT -2,0, 4 wider than the row, 32 tall), -select (ADD) and

@@ -24,7 +24,7 @@
 --   row:SetShieldAtlas(atlas, width, height)          -- default: ui-achievement-shield-nopoints, 60 x 56 (v2)
 --   Laid out as the window's row (AchievementTemplate, Blizzard_AchievementUI.xml 12.1.7, v2): the icon top left,
 --   the shield top right with the date under it, the name in the title band, the description under it.
---   local row = AS:CreateRow(parent, 62, "compact")  -- v3: a badge row (Jeremy's Legendary trophy row): no title
+--   local row = AS:CreateRow(parent, 62, "compact")  -- v3: a badge row (Xpie's Legendary trophy row): no title
 --                                                     -- band; 6 | icon ring 48 | 6 | name and description | 4 |
 --                                                     -- badge 56 (the shield on top, the date under it) | 6.
 --                                                     -- The name takes up to two lines, then "...".

@@ -185,7 +185,7 @@ local function InitCell(grid, cell, data)
 		cell.Highlight:SetBlendMode("ADD")
 		cell.Highlight:SetAllPoints(cell.Icon)
 		-- Under the border (just above the icon): the icon is larger than the border's window, so above it the
-		-- glow's square painted over the border's uneven rim (Jeremy). The border frames it instead.
+		-- glow's square painted over the border's uneven rim (Xpie). The border frames it instead.
 		cell.Selected = cell:CreateTexture(nil, "ARTWORK", nil, 1)
 		cell.Selected:SetTexture("Interface\\Buttons\\CheckButtonHilight")
 		cell.Selected:SetBlendMode("ADD")

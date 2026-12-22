@@ -1,6 +1,6 @@
 # XpieUI: Core (Retail) — Architecture & Claude Code Handoff
 
-**Status:** v0.4, 2026-12-21. Step 1 is built on the Core side (§12 lists where the code differs from this plan). v0.3 merged the Core design with the Fishing For Fun handoff (`XPIEUI-CORE.md`) and settled all open decisions · **Owner:** Jeremy
+**Status:** v0.4, 2026-12-21. Step 1 is built on the Core side (§12 lists where the code differs from this plan). v0.3 merged the Core design with the Fishing For Fun handoff (`XPIEUI-CORE.md`) and settled all open decisions · **Owner:** Xpie
 **Core repo:** `C:\Users\xanec\Documents\Projects\XpieUI-Core` · **First consumer:** `XpieUI-FishingForFun` (branch `phase-2-classic-journal`)
 
 > **What changed from v0.1:** Ace3 is dropped. Fishing For Fun already has a working addon object, message bus, saved-data helper and native Settings helpers. Core **promotes those** into family libraries instead of replacing them with Ace3. Settings use Blizzard's own Settings API only. The decisions from 2026-12-21 are locked in §2.
@@ -26,7 +26,7 @@ When choosing between "looks better" and "looks like Blizzard", choose Blizzard.
 
 ---
 
-## 2. Locked decisions (Jeremy, 2026-12-21)
+## 2. Locked decisions (Xpie, 2026-12-21)
 
 1. **Core is required.** Every family addon lists `## Dependencies: XpieUI-Core`, and CurseForge installs it automatically. Addons keep no fallback copies.
 2. **There is one settings interface: Blizzard's.** Everything lives in Options > AddOns. Core owns the **XpieUI** page, each addon is a page under it, the addon's parts are pages under that, and headers sit within each page. There are no custom settings windows.
@@ -240,7 +240,7 @@ Through `Notify`, the way the game tells the player its own news (§1), picked b
 - `Notify.System`: a chat line in the system color, for a summary to read later.
 - `Notify.ItemToast`: the game's loot toast, for something worth celebrating (a new personal best).
 - `Notify.AchievementToast`: the game's achievement popup, for a milestone (a rank or title reached). It uses the
-  achievement art for our own milestones (Jeremy, 2026-12-21), with no points shield and nothing to click through to. Toasts are the game's alert system: an addon adds its own queue to `AlertFrame` with one of the game's templates, never changing the game's own queues.
+  achievement art for our own milestones (Xpie, 2026-12-21), with no points shield and nothing to click through to. Toasts are the game's alert system: an addon adds its own queue to `AlertFrame` with one of the game's templates, never changing the game's own queues.
 
 ---
 

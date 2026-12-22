@@ -6,13 +6,13 @@
 --   (ScrollContainer), built in code as MapCanvasFrameTemplate would (BattlefieldMapFrame inherits it). Set up as
 --   BattlefieldMapMixin:OnLoad does: no zoom, pan or navigation on click; instant zoom (which keeps the point under
 --   the cursor still). Blizzard_MapCanvas and Blizzard_SharedMapDataProviders load on demand: loaded on Create.
---   Zoom (Jeremy, "like the minimap"): the scroll container's CreateZoomLevels is replaced. Its baseScale is the
+--   Zoom (Xpie, "like the minimap"): the scroll container's CreateZoomLevels is replaced. Its baseScale is the
 --   scale that fits the whole map; the levels go from there up in steps of about 1.25x to 1.0, the map art at its
 --   own size, so it's never blurry and never zooms out past its edges. Panning needs a scale above baseScale.
 --   Pins: XpieUI_MapViewPinTemplate (MapView.xml; AcquirePin needs an XML template), MapCanvasPinMixin with
 --   SetScalingLimits(1, 1, 1): the same size on screen at every zoom. Mouse: OnMouseEnter/OnMouseLeave/OnClick.
 --   The player's arrow: the game's GroupMembersDataProviderMixin (a UnitPositionFrame), party and raid hidden.
---   Coordinates (Jeremy): the world map's own panel, WorldMapCoordsPanelTemplate (Blizzard_WorldMap, loaded at
+--   Coordinates (Xpie): the world map's own panel, WorldMapCoordsPanelTemplate (Blizzard_WorldMap, loaded at
 --   login), at its bottom left offset (68, 2). It shows the player's and the cursor's only when their options are
 --   on (Options > Interface: worldMapShowPlayerCoords, worldMapShowCursorCoords, coordsByTenths), in its own font
 --   and wording. Its OnUpdate asks its parent for GetMapID, IsCanvasMouseFocusOrPinFocus and

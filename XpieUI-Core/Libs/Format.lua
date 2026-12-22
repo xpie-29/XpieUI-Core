@@ -1,6 +1,6 @@
 -- Format: durations, dates and numbers, the same way in every XpieUI addon.
 --   Format.Duration(75)        "1:15"        Format.Duration(3725)  "1:02:05"
---   Format.Date(t)             "21/12/2026"  (DD/MM/YYYY, Jeremy's choice for the family)
+--   Format.Date(t)             "21/12/2026"  (DD/MM/YYYY, Xpie's choice for the family)
 --   Format.DateTime(t)         "21/12/2026 14:05"
 --   Format.Number(1234567)     "1,234,567"   (the game's own BreakUpLargeNumbers when it exists)
 local Format = {}
