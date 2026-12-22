@@ -4,6 +4,7 @@ Breaking changes for addons bump `XpieUI.API` and get an entry here (see `docs/X
 
 ## Unreleased: API 1
 
+- Fix: `Notify.AchievementToast` loads the achievement window (Blizzard_AchievementUI) before its first popup, as the game does, so it no longer warns "Unknown function AchievementShield_OnLoad".
 - `Notify` v3: `Notify.AchievementToast({ title, name, icon, sound })` shows the game's achievement popup (banner, icon frame, glow and shine), bigger than the loot toast, for a milestone: our two lines and icon, no points shield, and clicking opens no achievement. The game has no SOUNDKIT for its achievement sound, so the caller picks one. UI: `StandingBar` v1, a progress bar drawn like the game's reputation and experience bar (frame, background, reputation fills), any width, its text shown on hover plus an optional tooltip. Harness: the achievement popup's parts, `PlaySound` (`H.sounds`), `SOUNDKIT`, `GameTooltip:AddDoubleLine`.
 
 - `Notify` v2: `Notify.ItemToast(item, label)` shows the game's own loot toast (the "You received" popup at the bottom of the screen: icon, name, quality border, glow, sound) with `label` in its place, through a toast queue of our own on the game's `AlertFrame`. For something worth celebrating. Without the alert system it falls back to `Notify.Alert`. Harness: `AlertFrame`, `LootWonAlertFrame_SetUp` and `H.toasts`.
