@@ -127,6 +127,9 @@ local function NewFrame(_, name, parent, template)
 		function tex:SetTexture(file) self.file = file; self.atlas = nil end
 		function tex:SetTexCoord(l, r, t, b) self.texCoord = { l, r, t, b } end
 		function tex:SetSize(w, h) self.width, self.height = w, h end
+		-- tex.anchor: the last SetPoint, { point, relativeTo, relativePoint, x, y }.
+		function tex:SetPoint(point, rel, relPoint, x, y) self.anchor = { point, rel, relPoint, x, y } end
+		function tex:ClearAllPoints() self.anchor = nil end
 		return setmetatable(tex, { __index = function(_, k)
 			if k == "SetText" or k == "SetFontObject" then return nil end
 			return noop
