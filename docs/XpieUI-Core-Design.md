@@ -238,7 +238,9 @@ Through `Notify`, the way the game tells the player its own news (§1), picked b
 
 - `Notify.Alert`: a short notice in yellow in the middle of the screen ("Fishing mode on.").
 - `Notify.System`: a chat line in the system color, for a summary to read later.
-- `Notify.ItemToast`: the game's loot toast, for something worth celebrating (a new personal best). Toasts are the game's alert system: an addon adds its own queue to `AlertFrame` with one of the game's templates, never changing the game's own queues.
+- `Notify.ItemToast`: the game's loot toast, for something worth celebrating (a new personal best).
+- `Notify.AchievementToast`: the game's achievement popup, for a milestone (a rank or title reached). It uses the
+  achievement art for our own milestones (Jeremy, 2026-12-21), with no points shield and nothing to click through to. Toasts are the game's alert system: an addon adds its own queue to `AlertFrame` with one of the game's templates, never changing the game's own queues.
 
 ---
 
