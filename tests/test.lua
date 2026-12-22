@@ -459,6 +459,119 @@ check(selectedGroup == 7, "a click selects")
 local plainList = CollectionGrid:CreateList(CreateFrame("Frame"), { selected = function() end, onSelect = function() end })
 check(plainList.searchBox == nil and plainList.filter == nil, "no search or filter unless asked for")
 
+-- TreeList -----------------------------------------------------------------------------------------------
+do
+	local TreeList = XpieUI:Lib("TreeList", 1)
+	local clicked, toggled, entered = {}, {}, {}
+	local tree = TreeList:Create(CreateFrame("Frame"), {
+		search = true, title = "Zones", titleRight = "1 / 3 visited",
+		onClick = function(node) clicked[#clicked + 1] = node.id end,
+		onToggle = function(node, collapsed) toggled[#toggled + 1] = node.id .. "=" .. tostring(collapsed) end,
+		onEnter = function(_, node) entered[#entered + 1] = node.id end,
+	})
+	check(tree.frame.template == "InsetFrameTemplate" and tree.searchBox and tree.title.text == "Zones"
+		and tree.titleRight.text == "1 / 3 visited", "tree: inset, search box, title line")
+	local nodes = {
+		{ id = "ek", text = "Eastern Kingdoms", right = "1 / 2", children = {
+			{ id = 37, text = "Elwynn Forest", right = "1 / 2", color = "white", icon = "arrow", children = {
+				{ id = "a18", text = "Crystal Lake", icon = "check" },
+				{ id = "x2", text = "not found yet", color = "grey", mark = "-", search = false },
+			} },
+			{ id = 48, text = "Loch Modan", color = "grey", collapsed = true, tooltip = "Visit it.", children = {
+				{ id = "a146", text = "Loch Modan Lake" },
+			} },
+		} },
+		{ id = "kal", text = "Kalimdor", right = "0 / 1", collapsed = true, children = {
+			{ id = 1, text = "Durotar", children = {} },
+		} },
+	}
+	tree:SetNodes(nodes)
+	local function Rows()
+		local out = {}
+		for _, row in ipairs(H.treeRows) do out[#out + 1] = row.data.text end
+		return table.concat(out, ",")
+	end
+	check(Rows() == "Eastern Kingdoms,Elwynn Forest,Crystal Lake,not found yet,Loch Modan,Kalimdor",
+		"collapsed headers hide their rows: " .. Rows())
+	local ek, elwynn, lake, loch = H.treeRows[1], H.treeRows[2], H.treeRows[3], H.treeRows[5]
+	check(ek.frame.template == "ListHeaderVisualTemplate" and ek.extent == 25 and lake.extent == 20 and lake.depth == 3,
+		"headers are the game's list header, 25 tall; leaves 20, nested")
+	check(ek.frame.ButtonText.text == "Eastern Kingdoms" and ek.frame.Count.text == "1 / 2"
+		and ek.frame.titleColors[false] == NORMAL_FONT_COLOR and ek.frame.titleColors[true] == HIGHLIGHT_FONT_COLOR,
+		"header: title, count, gold turning white on hover")
+	check(loch.frame.collapsedShown == true and elwynn.frame.collapsedShown == false, "the collapse button's plus or minus")
+	check(lake.frame.Label.text == "Crystal Lake" and H.treeRows[4].frame.Label.color[1] == 0.5, "leaf text; grey leaves")
+	check(H.treeRows[4].frame.Mark.text == "-" and H.treeRows[4].frame.Mark.color[1] == 0.5 and lake.frame.Mark.text == "",
+		"a leaf's mark in the icon's place, in its color")
+	-- Opening a header: its rows show, and the caller hears it (to remember it).
+	loch.frame.scripts.OnClick(loch.frame, "LeftButton")
+	check(Rows():find("Loch Modan,Loch Modan Lake,Kalimdor", 1, true) and toggled[1] == "48=false" and clicked[1] == 48,
+		"a header click opens it and tells the caller")
+	check(nodes[1].children[2].collapsed == false, "the node keeps its open state")
+	-- Selecting and highlighting leaves.
+	tree:SetSelected("a18")
+	check(H.treeRows[3].frame.Selected.shown ~= false and H.treeRows[3].data.id == "a18", "the selected leaf")
+	H.treeRows[3].frame.scripts.OnClick(H.treeRows[3].frame)
+	check(clicked[2] == "a18", "a leaf click")
+	H.treeRows[3].frame.scripts.OnEnter(H.treeRows[3].frame)
+	check(entered[1] == "a18", "hover reaches the caller")
+	-- Search: matches and what's above them; headers open while searching; unsearchable rows hide.
+	tree.searchBox.GetText = function() return "LAKE" end
+	tree.searchBox.hooks.OnTextChanged(tree.searchBox)
+	check(Rows() == "Eastern Kingdoms,Elwynn Forest,Crystal Lake,Loch Modan,Loch Modan Lake",
+		"search: matches and their headers: " .. Rows())
+	tree.searchBox.GetText = function() return "durotar" end
+	tree.searchBox.hooks.OnTextChanged(tree.searchBox)
+	check(Rows() == "Kalimdor,Durotar", "search opens a collapsed header: " .. Rows())
+	tree.searchBox.GetText = function() return "" end
+	tree.searchBox.hooks.OnTextChanged(tree.searchBox)
+	check(Rows():find(",Kalimdor$") and not Rows():find("Durotar", 1, true), "clearing the search: headers as they were")
+end
+
+-- MapView -------------------------------------------------------------------------------------------------
+do
+	local MapView = XpieUI:Lib("MapView", 1)
+	local function Near(a, b) return math.abs(a - b) < 0.001 end
+	local levels = MapView.ZoomLevels(0.62)
+	check(#levels == 4 and levels[1] == 0.62 and Near(levels[2], 0.775) and Near(levels[3], 0.969) and levels[4] == 1,
+		"zoom: from fit up by 1.25x to the art's own size (0.62, 0.78, 0.97, 1)")
+	check(#MapView.ZoomLevels(1.2) == 1 and MapView.ZoomLevels(1.2)[1] == 1.2, "a map that fits at full size: one level")
+	levels = MapView.ZoomLevels(0.79)
+	check(levels[#levels] == 1 and levels[#levels - 1] < 0.99, "the last step before 1 is never a hair below it")
+	local entered, clicked = {}, {}
+	local map = MapView:Create(CreateFrame("Frame"), {
+		onPinEnter = function(_, data) entered[#entered + 1] = data.id end,
+		onPinClick = function(_, data) clicked[#clicked + 1] = data.id end,
+	})
+	local canvas = H.mapCanvas
+	check(canvas == map.frame and canvas.ScrollContainer.template == "MapCanvasFrameScrollContainerTemplate"
+		and canvas.ScrollContainer.CreateZoomLevels ~= nil, "the game's canvas on our frame, with our zoom levels")
+	check(H.loadedOnDemand[1] == "Blizzard_MapCanvas" and H.loadedOnDemand[2] == "Blizzard_SharedMapDataProviders",
+		"the map code loads on demand")
+	check(map.players.sizes.party == 0 and map.players.sizes.raid == 0, "the player's arrow only, no group members")
+	map:SetPlayerShown(false)
+	check(map.players.sizes.player == 0, "the arrow can hide")
+	map:SetPlayerShown(true)
+	check(map.players.sizes.player == 27, "and show at the game's size")
+	map:SetMapID(37)
+	map:SetPins({ { id = "a18", x = 0.54, y = 0.48, ring = "ring", icon = "check" }, { id = "n3", x = 0.83, y = 0.62 },
+		{ id = "none" } })
+	check(#canvas.pins == 2 and canvas.mapID == 37, "a pin per placed area; none without a position")
+	local pin = map:GetPin("a18")
+	check(pin.x == 0.54 and pin.y == 0.48 and pin.data.ring == "ring", "a pin at its place on the map")
+	pin:OnMouseEnter()
+	pin:OnClick("LeftButton")
+	check(entered[1] == "a18" and clicked[1] == "a18", "pin hover and click reach the caller")
+	map:SetPulse("a18")
+	check(map.pulse == "a18", "a pulsing pin")
+	map:SetPins({ { id = "a18", x = 0.5, y = 0.5 } })
+	check(#canvas.pins == 1 and map:GetPin("n3") == nil, "new pins replace the old")
+	map:SetDimmed(true, "Visit Elwynn Forest to unlock its fishing areas")
+	check(map.dim.shown and map.dimText.text == "Visit Elwynn Forest to unlock its fishing areas", "a dimmed map with its line")
+	map:SetDimmed(false)
+	check(not map.dim.shown, "and clear again")
+end
+
 -- CollectionGrid: grid -----------------------------------------------------------------------------------
 local entered, clicked
 local grid = CollectionGrid:CreateGrid(CreateFrame("Frame"), { columns = 3, cellWidth = 206, cellHeight = 50,
@@ -564,6 +677,31 @@ H.noFishing = nil
 local early = ProfessionTab:New({ profession = 356, name = "Second", opensTo = function() return "native" end,
 	createPage = function(pf) return CreateFrame("Frame", nil, pf) end })
 check(early.frame == ProfessionsFrame and early.tabID == 3, "a tab made after the window's code loads attaches at once")
+
+-- Two tabs of ours on one profession (Fishing For Fun's Collection and Atlas): the window opens to the one the
+-- setting names, whichever it remembers.
+do
+	local function OpenWith(first, second, remembered)
+		opensTo = first
+		early.opts.opensTo = function() return second end
+		ProfessionsFrame.tab = remembered
+		C_TradeSkillUI.OpenTradeSkill(356)
+		H.RunTimers()
+		local shown = ProfessionsFrame:GetTab()
+		tab:Close()
+		return shown
+	end
+	check(OpenWith("native", "ours", 2) == 3, "two tabs: opens to the second when it's the one, though the first was last")
+	check(OpenWith("ours", "native", 3) == 2, "two tabs: opens to the first when it's the one, though the second was last")
+	check(OpenWith("native", "native", 3) == 1, "two tabs: Blizzard's page when neither is, whichever was last")
+	check(OpenWith("native", "native", 2) == 1, "two tabs: Blizzard's page when neither is (the first was last)")
+	opensTo = "native"
+	early.opts.opensTo = function() return "native" end
+	check(tab:Open() and ProfessionsFrame:GetTab() == 2, "two tabs: the first's Open")
+	check(early:Open() and ProfessionsFrame:GetTab() == 3 and early:IsShown() and not tab:IsShown(),
+		"two tabs: the second's Open, from the first")
+	tab:Close()
+end
 
 -- GuideCard ---------------------------------------------------------------------------------------------
 local GuideCard = XpieUI:Lib("GuideCard", 1)

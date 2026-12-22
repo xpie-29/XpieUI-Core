@@ -1,0 +1,7 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.blizzard.com/wow/ui/ ..\..\FrameXML\UI.xsd">
+	<!-- MapView's pins (MapView.lua). The game's map canvas makes pins from an XML template (AcquirePin). Its mixin
+	     is filled in from MapCanvasPinMixin when the first MapView is made. -->
+	<Frame name="XpieUI_MapViewPinTemplate" mixin="XpieUI_MapViewPinMixin" enableMouse="true" virtual="true">
+		<Size x="26" y="26"/>
+	</Frame>
+</Ui>

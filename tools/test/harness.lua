@@ -52,7 +52,8 @@ local function noop() end
 local CHILD_FIELDS = {}
 for _, k in ipairs({ "Name", "Left", "Right", "Middle", "Inset", "Icon", "Border", "Glow", "Highlight", "Selected",
 	"Sub", "Background", "Hover", "Count", "Status", "Text", "Stripe", "Bar", "resizeButton", "Extra", "searchBox", "filter",
-	"ExpansionDropdownButton", "ShowSkillLine", "Update" }) do
+	"ExpansionDropdownButton", "ShowSkillLine", "Update", "xuiHeader", "xuiLeaf", "Label", "Right", "Lit", "node",
+	"treeNode", "customClickHandler", "collapsedShown" }) do
 	CHILD_FIELDS[k] = true
 end
 local function NewFrame(_, name, parent, template)
@@ -66,7 +67,11 @@ local function NewFrame(_, name, parent, template)
 	function f:UnregisterEvent(e) self.events[e] = nil end
 	function f:SetScript(k, fn) self.scripts[k] = fn end
 	f.hooks = {}
-	function f:HookScript(k, fn) self.hooks[k] = fn end
+	-- As in game, every hook runs, in the order they were added.
+	function f:HookScript(k, fn)
+		local previous = self.hooks[k]
+		self.hooks[k] = previous and function(...) previous(...); fn(...) end or fn
+	end
 	f.attrs = {}
 	function f:SetAttribute(k, v) self.attrs[k] = v end
 	function f:GetAttribute(k) return self.attrs[k] end
@@ -134,6 +139,16 @@ local function NewFrame(_, name, parent, template)
 		function f:Update(info) H.rankBarInfo = info end
 		f.ExpansionDropdownButton = NewFrame()
 	end
+	-- The game's list header (ListHeaderVisualTemplate, ListTemplates.xml): its title and collapse button.
+	-- f.titleColors[hovered] and f.collapsedShown are what it shows.
+	if template == "ListHeaderVisualTemplate" then
+		f.ButtonText = f:CreateFontString()
+		f.CollapseButton = NewFrame(nil, nil, f)
+		f.titleColors = {}
+		function f:SetHeaderText(text) self.ButtonText:SetText(text) end
+		function f:SetTitleColor(hovered, color) self.titleColors[hovered] = color end
+		function f:UpdateCollapsedState(collapsed) self.collapsedShown = collapsed end
+	end
 	H.frames[#H.frames + 1] = f
 	if name then _G[name] = f end -- named frames are globals, as in game
 	-- Child fields addon code sets itself (and Inset, which only ButtonFrameTemplate has) start out nil.
@@ -147,7 +162,10 @@ _G.CreateFrame = NewFrame
 _G.UIParent = {}
 _G.time = function() return H.clock end
 _G.GetTime = function() return H.gtime end
-_G.C_AddOns = { GetAddOnMetadata = function() return "@project-version@" end }
+_G.C_AddOns = { GetAddOnMetadata = function() return "@project-version@" end,
+	-- H.loadedOnDemand: the Blizzard addons asked for, in order.
+	LoadAddOn = function(name) table.insert(H.loadedOnDemand, name); return true end }
+H.loadedOnDemand = {}
 _G.C_Spell = { GetSpellName = function(id) return (id == 131474 or id == 131476 or id == 999) and "Fishing" or "Other" end }
 _G.C_Map = {
 	GetBestMapForUnit = function() return H.map end,
@@ -286,6 +304,81 @@ _G.CreateScrollBoxListGridView = function(stride, _, _, _, _, hSpacing, vSpacing
 	end
 	return setmetatable(view, { __index = function() return noop end })
 end
+-- Tree lists (TreeList): CreateTreeDataProvider nodes, and a tree view that lays out the open nodes, running the
+-- real factory and initializers and recycling frames per template like the list view. Collapsing a node lays
+-- the view out again, as the game's provider does. H.treeRows: { frame, node, data, depth, extent } of the last
+-- layout, top to bottom.
+local function NewTreeNode(provider, data, parent)
+	local node = { data = data, children = {}, parent = parent, collapsed = false, provider = provider }
+	function node:GetData() return self.data end
+	function node:Insert(childData)
+		local child = NewTreeNode(self.provider, childData, self)
+		table.insert(self.children, child)
+		return child
+	end
+	function node:GetDepth()
+		local depth, p = 0, self.parent
+		while p do depth, p = depth + 1, p.parent end
+		return depth
+	end
+	function node:IsCollapsed() return self.collapsed end
+	function node:SetCollapsed(collapsed)
+		self.collapsed = collapsed and true or false
+		self.provider:Invalidate()
+	end
+	function node:ToggleCollapsed() self:SetCollapsed(not self.collapsed) end
+	return node
+end
+_G.CreateTreeDataProvider = function()
+	local provider = { views = {} }
+	provider.root = NewTreeNode(provider, {}, nil)
+	function provider:GetRootNode() return self.root end
+	function provider:Insert(data) return self.root:Insert(data) end
+	function provider:Invalidate()
+		for view in pairs(self.views) do view:Layout() end
+	end
+	return provider
+end
+_G.CreateScrollBoxListTreeListView = function(indent)
+	local view, pools, used = { indent = indent or 10 }, {}, {}
+	function view:SetElementFactory(fn) self.factory = fn end
+	function view:SetElementExtentCalculator(fn) self.extent = fn end
+	function view:Layout()
+		for _, entry in ipairs(used) do
+			table.insert(pools[entry.template], entry.frame)
+		end
+		used = {}
+		H.treeRows = {}
+		local function Walk(parent)
+			for _, child in ipairs(parent.children) do
+				self.factory(function(template, init)
+					pools[template] = pools[template] or {}
+					local frame = table.remove(pools[template]) or NewFrame(nil, nil, nil, template)
+					init(frame, child)
+					used[#used + 1] = { template = template, frame = frame }
+					H.treeRows[#H.treeRows + 1] = { frame = frame, node = child, data = child:GetData(),
+						depth = child:GetDepth(), extent = self.extent and self.extent(#H.treeRows + 1, child) }
+				end, child)
+				if not child.collapsed then Walk(child) end
+			end
+		end
+		Walk(self.provider.root)
+	end
+	function view:SetDataProvider(provider)
+		local old = rawget(self, "provider")
+		if old then old.views[self] = nil end
+		self.provider = provider
+		provider.views[self] = true
+		self:Layout()
+	end
+	return setmetatable(view, { __index = function() return noop end })
+end
+-- The game's list header code (ListTemplates.lua): the click handler is all the tests need.
+_G.ListHeaderMixin = {
+	OnLoad = noop, OnEnter = noop, OnLeave = noop, OnMouseDown = noop, OnMouseUp = noop,
+	OnClick = function(self, button) if self.customClickHandler then self.customClickHandler(self, button) end end,
+	SetClickHandler = function(self, handler) self.customClickHandler = handler end,
+}
 _G.ScrollUtil = { InitScrollBoxListWithScrollBar = noop }
 -- hooksecurefunc(table, method, fn): fn runs after the method, with the same arguments.
 _G.hooksecurefunc = function(t, name, fn)
@@ -465,6 +558,52 @@ _G.Mixin = _G.Mixin or function(object, ...)
 	end
 	return object
 end
+_G.CreateFromMixins = _G.CreateFromMixins or function(...) return Mixin({}, ...) end
+-- The game's map canvas (Blizzard_MapCanvas), enough for MapView: H.mapCanvas is the last canvas made; its
+-- .mapID, .providers, .pins (acquired, in order), .pannedTo ({ x, y }). Pins are fake frames with the pin
+-- template's mixin, OnLoad and OnAcquired run as AcquirePin does.
+_G.MapCanvasMixin = {
+	OnLoad = function(self)
+		self.providers, self.pins = {}, {}
+		self.levels = { AddFrameLevel = noop }
+		H.mapCanvas = self
+	end,
+	OnUpdate = noop, OnShow = noop, OnHide = noop, OnEvent = noop,
+	SetShouldZoomInOnClick = noop, SetShouldPanOnClick = noop, SetShouldNavigateOnClick = noop,
+	SetShouldZoomInstantly = noop, OnFrameSizeChanged = noop,
+	GetPinFrameLevelsManager = function(self) return self.levels end,
+	SetMapID = function(self, mapID) self.mapID = mapID end,
+	AddDataProvider = function(self, provider)
+		table.insert(self.providers, provider)
+		provider:OnAdded(self)
+	end,
+	AcquirePin = function(self, template, ...)
+		local pin = NewFrame(nil, nil, self, template)
+		Mixin(pin, _G[template:gsub("Template$", "Mixin")] or {})
+		pin:OnLoad()
+		pin:OnAcquired(...)
+		table.insert(self.pins, pin)
+		return pin
+	end,
+	RemoveAllPinsByTemplate = function(self) self.pins = {} end,
+	PanTo = function(self, x, y) self.pannedTo = { x, y } end,
+}
+_G.MapCanvasDataProviderMixin = {
+	OnAdded = function(self, map) self.owningMap = map end,
+	GetMap = function(self) return self.owningMap end,
+	RefreshAllData = noop, RemoveAllData = noop,
+}
+_G.MapCanvasPinMixin = {
+	SetScalingLimits = noop, UseFrameLevelType = noop,
+	SetPosition = function(self, x, y) self.x, self.y = x, y end,
+}
+-- The player's arrow provider: .sizes[unit] = pin size.
+_G.GroupMembersDataProviderMixin = CreateFromMixins(MapCanvasDataProviderMixin, {
+	SetUnitPinSize = function(self, unit, size)
+		self.sizes = rawget(self, "sizes") or {}
+		self.sizes[unit] = size
+	end,
+})
 _G.LootWonAlertFrame_SetUp = function(frame, link)
 	frame.item = link
 	frame.Label:SetText("You received")
@@ -639,7 +778,10 @@ function H.LoadAddon(dir, name)
 	name = name or dir:gsub("[/\\]+$", ""):match("([^/\\]+)$")
 	local ns = {}
 	for _, f in ipairs(H.ReadToc(dir .. "/" .. name .. ".toc")) do
-		assert(loadfile(dir .. "/" .. f))(name, ns)
+		-- XML files are the game's to read; the harness has no XML (fakes stand in for their templates).
+		if not f:find("%.xml$") then
+			assert(loadfile(dir .. "/" .. f))(name, ns)
+		end
 	end
 	H.ns[name] = ns
 	H.loadedAddons[name] = true
