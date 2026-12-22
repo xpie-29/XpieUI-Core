@@ -1,11 +1,11 @@
 # XpieUI: Core
 
 The director addon of the XpieUI family (WoW retail): shared libs, the XpieUI settings page, the shared look
-and data, plus the family's dev tools. Jeremy's addons. Fishing For Fun (`..\XpieUI-FishingForFun`) is the
+and data, plus the family's dev tools. Xpie's addons. Fishing For Fun (`..\XpieUI-FishingForFun`) is the
 first consumer.
 
 - **Start here:** `docs/XpieUI-Core-Design.md`, which covers the decisions, the API and the step plan.
-  Locked decisions are in §2. Don't reopen them without asking Jeremy.
+  Locked decisions are in §2. Don't reopen them without asking Xpie.
 - **It should look like Blizzard made it:** no third-party libraries, no packaged fonts, Blizzard's own
   Settings API and art first.
 - **No XpieUI in the game itself:** a player should feel the features were always part of the game. The
