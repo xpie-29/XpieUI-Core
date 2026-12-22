@@ -12,12 +12,16 @@
 --   local RankBar = XpieUI:Lib("RankBar", 1)
 --   local bar = RankBar:Create(parent)       -- 453 x 18 when plain; place it
 --   bar:ShowSkillLine(skillLineID)           -- fills it from C_TradeSkillUI.GetProfessionInfoBySkillLineID;
---                                            -- no data (or nil): hidden, returns false
+--                                            -- no data, an unlearned line (0/0) or nil: hidden,
+--                                            -- returns false
 local RankBar = {}
 
 local function ShowSkillLine(bar, skillLineID)
 	local info = skillLineID and C_TradeSkillUI.GetProfessionInfoBySkillLineID(skillLineID)
-	if not info then
+	-- An unlearned line answers 0/0. Blizzard's bar never shows one (the profession window lists learned lines
+	-- only): at 0 its fill mask has no width and draws the whole fill, its flare off to the right (seen in game
+	-- 2026-12-22, "Outland Fishing 0/0"). No bar, as the game would have none.
+	if not info or not info.maxSkillLevel or info.maxSkillLevel <= 0 then
 		bar:Hide()
 		return false
 	end
