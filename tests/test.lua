@@ -487,6 +487,8 @@ do
 	}
 	H.atlasInfo["auctionhouse-nav-button"] = { width = 272, height = 64, rawSize = { x = 272, y = 64 }, file = 3046538,
 		leftTexCoord = 651 / 1024, rightTexCoord = 923 / 1024, topTexCoord = 147 / 1024, bottomTexCoord = 211 / 1024 }
+	H.atlasInfo["auctionhouse-ui-row-highlight"] = { width = 116, height = 18, rawSize = { x = 116, y = 18 }, file = 3046538,
+		leftTexCoord = 561 / 1024, rightTexCoord = 677 / 1024, topTexCoord = 259 / 1024, bottomTexCoord = 277 / 1024 }
 	tree:SetNodes(nodes)
 	local function Rows()
 		local out = {}
@@ -512,9 +514,25 @@ do
 	check(nav.Left.file == 3046538 and Near(nav.Left.texCoord[1], 651 / 1024) and Near(nav.Left.texCoord[2], 667 / 1024)
 		and Near(nav.Middle.texCoord[1], 667 / 1024) and Near(nav.Middle.texCoord[2], 907 / 1024)
 		and Near(nav.Right.texCoord[1], 907 / 1024) and Near(nav.Right.texCoord[2], 923 / 1024)
-		and Near(nav.Left.texCoord[3], 147 / 1024) and nav.Left.width == 8 and nav.Left.height == 32 and nav.Right.width == 8,
+		and Near(nav.Left.texCoord[3], 147 / 1024) and Near(nav.Left.texCoord[4], 189 / 1024) and nav.Left.width == 8
+		and nav.Left.height == 21 and nav.Right.width == 8,
 		"level 1 bar: 16 art pixels at each end, shown 8 wide (the art is twice its size); the middle stretches")
 	check(nav.Left.shown and nav.Middle.shown and nav.Right.shown, "all three pieces show")
+	-- Even gaps: the row under a bar draws that bar's shadow (art rows 42 to 64) over its own top, 11 tall; the first
+	-- row has none; the last row's bar keeps its own shadow (32 tall).
+	local shadow = elwynn.Shadow
+	check(shadow.atlas == "auctionhouse-nav-button" and shadow.shown and Near(shadow.Left.texCoord[3], 189 / 1024)
+		and Near(shadow.Left.texCoord[4], 211 / 1024) and shadow.Left.height == 11 and shadow.Left.width == 8,
+		"the row under a level 1 bar draws its shadow")
+	-- Level 3's soft highlight: the whole art (it fades over its full width), its coordinates set every time, so a row
+	-- that showed a bar before doesn't keep the bar's.
+	local glow = lake.HighlightTexture
+	check(Near(glow.Middle.texCoord[1], 561 / 1024) and Near(glow.Middle.texCoord[2], 677 / 1024) and glow.blend == "ADD"
+		and glow.Left.shown == false and glow.Right.shown == false, "level 3 highlight: all of its art, added")
+	check(ek.Shadow.shown == false and Row("x2").Shadow.shown == false, "no shadow on the first row or under a level 3 row")
+	check(Row("kal").NormalTexture.Left.height == 32 and Near(Row("kal").NormalTexture.Left.texCoord[4], 211 / 1024)
+		and Row("kal").Shadow.atlas == "auctionhouse-nav-button-secondary",
+		"the last row: its bar whole, under the shadow of the level 2 bar above")
 	local plain = elwynn.NormalTexture
 	check(plain.Middle.atlas == "auctionhouse-nav-button-secondary" and plain.Left.shown == false and plain.Right.shown == false
 		and plain.Middle.shown, "no atlas info: the whole bar stretches in the middle piece")
