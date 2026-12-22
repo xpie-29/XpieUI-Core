@@ -1,6 +1,6 @@
 -- Notify: messages for the player, worded and shown the way the game shows its own. The family rule:
 -- nothing in game names XpieUI or an addon, so no chat prefix and no addon title.
---   local Notify = XpieUI:Lib("Notify", 2)
+--   local Notify = XpieUI:Lib("Notify", 3)
 --   Notify.Alert(L["Fishing mode on."])   -- yellow text in the middle of the screen, like the game's
 --                                          -- own notices (UIErrorsFrame)
 --   Notify.System(L["You stopped fishing. ..."])  -- a line in chat in the system message color,
@@ -9,6 +9,10 @@
 --                                          -- toast (bottom of the screen, like "You received"), with the
 --                                          -- item's icon, name and quality, and the label in place of
 --                                          -- "You received". For something worth celebrating.
+--   Notify.AchievementToast({ title = L["Rank reached"], name = L["Seasoned Angler"], icon = 136245,
+--       sound = SOUNDKIT.UI_PROFESSIONS_NEW_RECIPE_LEARNED_TOAST })   -- v3: the game's achievement popup
+--                                          -- (banner, icon frame, glow and shine), bigger than the loot toast,
+--                                          -- for a milestone. No points shield; clicking opens nothing.
 -- Replies to a slash command go through addon:Print, which is Notify.System too (no prefix, Addon v3).
 -- Debug output (addon:Debug, XpieUI.Warn) is the only chat that may name an addon: the player turns it on.
 local Notify = {}
@@ -58,4 +62,40 @@ function Notify.ItemToast(item, label)
 	itemToasts:AddAlert(link, label)
 end
 
-XpieUI:RegisterLib("Notify", 2, Notify)
+-- The achievement popup (AchievementAlertFrameTemplate), set up by us instead of AchievementAlertFrame_SetUp,
+-- which needs a real achievement: the same art as the game's personal (non-guild) achievement, our two lines
+-- and icon, no points shield (laid out as the game lays out an achievement with no points). frame.id stays
+-- nil, so the template's click opens no achievement. The game plays its achievement sound from the event,
+-- not the toast, and has no SOUNDKIT for it, so the caller picks one (none by default).
+local achievementToasts
+
+local function SetUpAchievementToast(frame, info)
+	frame.Background:SetAtlas("ui-achievement-alert-background", true)
+	frame.Icon.Overlay:SetAtlas("ui-achievement-iconframe", true)
+	frame.Unlocked:SetText(info.title or "")
+	frame.Unlocked:SetPoint("TOP", 27, -23)
+	frame.Name:SetText(info.name or "")
+	frame.Shield.Points:Hide()
+	frame.Shield.Icon:Hide()
+	frame.GuildName:Hide()
+	frame.GuildBorder:Hide()
+	frame.GuildBanner:Hide()
+	frame.Icon.Texture:SetTexture(info.icon)
+	frame.id = nil
+	if info.sound then
+		PlaySound(info.sound)
+	end
+	return true
+end
+
+function Notify.AchievementToast(info)
+	if not (AlertFrame and AlertFrame.AddQueuedAlertFrameSubSystem) then
+		Notify.Alert(("%s: %s"):format(info.title or "", info.name or ""))
+		return
+	end
+	achievementToasts = achievementToasts
+		or AlertFrame:AddQueuedAlertFrameSubSystem("AchievementAlertFrameTemplate", SetUpAchievementToast, 2, 6)
+	achievementToasts:AddAlert(info)
+end
+
+XpieUI:RegisterLib("Notify", 3, Notify)

@@ -281,6 +281,7 @@ _G.GameTooltip = setmetatable({
 	SetOwner = function() H.tooltip = {} end,
 	SetText = function(_, text) H.tooltip = { text } end,
 	AddLine = function(_, text) H.tooltip[#H.tooltip + 1] = text end,
+	AddDoubleLine = function(_, left, right) H.tooltip[#H.tooltip + 1] = left .. ": " .. right end,
 	SetItemByID = function(_, id) H.tooltip = { "item:" .. id } end,
 }, { __index = function() return noop end })
 _G.GameTooltip_Hide = noop
@@ -412,12 +413,26 @@ H.alerts, H.systemLines = {}, {}
 -- Toasts (Notify.ItemToast): the game's alert queue runs the set-up function on a fake toast, and
 -- H.toasts lists what showed ({ template, item, label }).
 H.toasts = {}
+H.sounds = {}
+_G.SOUNDKIT = { UI_EPICLOOT_TOAST = 31578, UI_LEGENDARY_LOOT_TOAST = 63971, UI_PROFESSIONS_NEW_RECIPE_LEARNED_TOAST = 73919 }
+_G.PlaySound = function(id) H.sounds[#H.sounds + 1] = id end
 _G.AlertFrame = { AddQueuedAlertFrameSubSystem = function(_, template, setUp)
 	return { AddAlert = function(_, ...)
 		local frame = CreateFrame("Frame")
 		frame.Label = frame:CreateFontString()
+		if template == "AchievementAlertFrameTemplate" then
+			-- The achievement popup's parts (AlertFrameSystems.xml): two lines, icon, shield, guild art.
+			frame.Unlocked, frame.Name, frame.GuildName = frame:CreateFontString(), frame:CreateFontString(), frame:CreateFontString()
+			frame.Background, frame.GuildBorder, frame.GuildBanner = frame:CreateTexture(), frame:CreateTexture(), frame:CreateTexture()
+			frame.Icon = { Texture = { SetTexture = function(t, icon) t.icon = icon end }, Overlay = frame:CreateTexture() }
+			frame.Shield = { Points = frame:CreateFontString(), Icon = frame:CreateTexture() }
+		end
 		setUp(frame, ...)
-		H.toasts[#H.toasts + 1] = { template = template, item = frame.item, label = frame.Label.text }
+		local toast = { template = template, item = rawget(frame, "item"), label = frame.Label.text }
+		if template == "AchievementAlertFrameTemplate" then
+			toast.title, toast.name, toast.icon, toast.id = frame.Unlocked.text, frame.Name.text, frame.Icon.Texture.icon, rawget(frame, "id")
+		end
+		H.toasts[#H.toasts + 1] = toast
 	end }
 end }
 _G.LootWonAlertFrame_SetUp = function(frame, link)

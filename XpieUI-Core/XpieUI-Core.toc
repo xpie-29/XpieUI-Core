@@ -30,5 +30,6 @@ UI\CollectionGrid.lua
 UI\RankBar.lua
 UI\ProfessionTab.lua
 UI\GuideCard.lua
+UI\StandingBar.lua
 
 Core.lua

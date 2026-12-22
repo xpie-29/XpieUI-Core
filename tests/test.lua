@@ -656,6 +656,37 @@ do
 	Notify.ItemToast(6303, "No toasts here")
 	check(#H.toasts == 2 and H.alerts[#H.alerts] == "No toasts here", "without the alert system: a notice instead")
 	AlertFrame = alertFrame
+
+	Notify = XpieUI:Lib("Notify", 3)
+	H.toasts, H.sounds = {}, {}
+	Notify.AchievementToast({ title = "Rank reached", name = "Seasoned Angler", icon = 136245,
+		sound = SOUNDKIT.UI_PROFESSIONS_NEW_RECIPE_LEARNED_TOAST })
+	local t = H.toasts[1]
+	check(t and t.template == "AchievementAlertFrameTemplate" and t.title == "Rank reached" and t.name == "Seasoned Angler"
+		and t.icon == 136245 and t.id == nil, "Notify.AchievementToast: the game's achievement popup, our lines, no achievement")
+	check(H.sounds[1] == SOUNDKIT.UI_PROFESSIONS_NEW_RECIPE_LEARNED_TOAST, "with the sound asked for")
+	AlertFrame = nil
+	Notify.AchievementToast({ title = "Rank reached", name = "Deckhand" })
+	check(#H.toasts == 1 and H.alerts[#H.alerts] == "Rank reached: Deckhand", "without the alert system: a notice")
+	AlertFrame = alertFrame
+end
+
+-- StandingBar ---------------------------------------------------------------------------------------------
+do
+	local StandingBar = XpieUI:Lib("StandingBar", 1)
+	local parent = CreateFrame("Frame")
+	local bar = StandingBar:Create(parent)
+	bar:SetProgress(7, 11, "blue")
+	bar:SetText("Seasoned Angler 7 / 11")
+	bar:SetTooltip(function(tooltip) tooltip:AddLine("Next rank: Seasoned Angler") end)
+	check(bar.value == 7 and bar.max == 11 and bar.color == "blue" and bar.Text.text == "Seasoned Angler 7 / 11"
+		and not bar.Text.shown, "StandingBar: progress and text, hidden until hovered")
+	bar.scripts.OnEnter(bar)
+	check(bar.Text.shown and H.tooltip[1] == "Next rank: Seasoned Angler", "hover: the text and the tooltip")
+	bar.scripts.OnLeave(bar)
+	check(not bar.Text.shown, "leaving hides the text again")
+	bar:SetProgress(20, 11)
+	check(bar.color == "green", "default fill: green")
 end
 
 -- Map ---------------------------------------------------------------------------------------------------

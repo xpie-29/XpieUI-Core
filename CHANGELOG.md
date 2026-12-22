@@ -4,6 +4,8 @@ Breaking changes for addons bump `XpieUI.API` and get an entry here (see `docs/X
 
 ## Unreleased: API 1
 
+- `Notify` v3: `Notify.AchievementToast({ title, name, icon, sound })` shows the game's achievement popup (banner, icon frame, glow and shine), bigger than the loot toast, for a milestone: our two lines and icon, no points shield, and clicking opens no achievement. The game has no SOUNDKIT for its achievement sound, so the caller picks one. UI: `StandingBar` v1, a progress bar drawn like the game's reputation and experience bar (frame, background, reputation fills), any width, its text shown on hover plus an optional tooltip. Harness: the achievement popup's parts, `PlaySound` (`H.sounds`), `SOUNDKIT`, `GameTooltip:AddDoubleLine`.
+
 - `Notify` v2: `Notify.ItemToast(item, label)` shows the game's own loot toast (the "You received" popup at the bottom of the screen: icon, name, quality border, glow, sound) with `label` in its place, through a toast queue of our own on the game's `AlertFrame`. For something worth celebrating. Without the alert system it falls back to `Notify.Alert`. Harness: `AlertFrame`, `LootWonAlertFrame_SetUp` and `H.toasts`.
 
 - No XpieUI in the game itself (design doc §1): outside the AddOns list and Options > AddOns, nothing on screen names XpieUI or an addon. `Addon` v3: `addon:Print` and `XpieUI.Say` have no name prefix and print in the game's system-message colour, so word those lines like a native message. "Needs a newer XpieUI: Core", "library too old" and "saved data from a newer version" are now only debug lines, through the new `XpieUI.Warn(tag, ...)`. `XpieUI.IsDebug` moved to `Init.lua`. `/xui list` shows addon titles without "XpieUI: ". `XpieUI.Say` now goes through `Notify.System`.
