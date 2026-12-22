@@ -11,7 +11,7 @@
 --             unearned: the desaturated parchment and band, grey border, greyed icon and shield, as the
 --             window's Desaturate does. An icon in the achievement icon frame, a shield on the right.
 --
---   local AS = XpieUI:Lib("AchievementStyle", 2)
+--   local AS = XpieUI:Lib("AchievementStyle", 3)
 --   local panel = AS:CreatePanel(parent)              -- place and size it; put content inside panel.Content
 --   local header = AS:CreateHeader(parent, text)      -- 20 tall; header.Title, header.Right (right-aligned)
 --   local bar = AS:CreateBar(parent, height)          -- bar.Label (left), bar.Text (right)
@@ -24,6 +24,12 @@
 --   row:SetShieldAtlas(atlas, width, height)          -- default: ui-achievement-shield-nopoints, 60 x 56 (v2)
 --   Laid out as the window's row (AchievementTemplate, Blizzard_AchievementUI.xml 12.1.7, v2): the icon top left,
 --   the shield top right with the date under it, the name in the title band, the description under it.
+--   local row = AS:CreateRow(parent, 62, "compact")  -- v3: a badge row (Jeremy's Legendary trophy row): no title
+--                                                     -- band; 6 | icon ring 48 | 6 | name and description | 4 |
+--                                                     -- badge 56 (the shield on top, the date under it) | 6.
+--                                                     -- The name takes up to two lines, then "...".
+--   row:CenterText()                                  -- compact: after setting the name and description, centers
+--                                                     -- them together on the row's height
 --   row.onEnter, row.onLeave = fn, fn                 -- called on hover (v2): the row shows the window's
 --                                                     -- hover border itself, so don't set its OnEnter/OnLeave
 --   row:SetProgress(value, max, text)                 -- the small bar under the description; nil hides it
@@ -259,7 +265,50 @@ local function SetRowProgress(row, value, max, text)
 	row.Progress:Show()
 end
 
-function AS:CreateRow(parent, height)
+-- The compact layout (v3), from the window's pieces: everything the row already has, placed again.
+local COMPACT_SIDE, COMPACT_GAP, COMPACT_RING, COMPACT_BADGE = 6, 6, 48, 56
+local function CenterText(row)
+	local nameH = row.Name:GetStringHeight() or 0
+	local descH = row.Description:GetText() and row.Description:GetText() ~= "" and (row.Description:GetStringHeight() or 0) or 0
+	local block = nameH + (descH > 0 and 2 + descH or 0)
+	local top = -math.floor((row.rowHeight - block) / 2 + 0.5)
+	row.Name:ClearAllPoints()
+	row.Name:SetPoint("TOPLEFT", COMPACT_SIDE + COMPACT_RING + COMPACT_GAP, top)
+	row.Name:SetPoint("TOPRIGHT", -(COMPACT_SIDE + COMPACT_BADGE + 4), top)
+end
+
+local function Compact(row)
+	row.TitleBar:Hide()
+	row.IconHolder:ClearAllPoints()
+	row.IconHolder:SetSize(COMPACT_RING, COMPACT_RING)
+	row.IconHolder:SetPoint("LEFT", COMPACT_SIDE, 0)
+	-- the window's 50 icon in its 72 ring, at 48
+	row.Icon:SetSize(COMPACT_RING * 50 / 72, COMPACT_RING * 50 / 72)
+	row.Icon:SetPoint("CENTER", 0, 2 * COMPACT_RING / 72)
+	row.IconFrame:SetSize(COMPACT_RING, COMPACT_RING)
+	row.IconFrame:SetPoint("CENTER", -COMPACT_RING / 72, 2 * COMPACT_RING / 72)
+	row.ShieldHolder:ClearAllPoints()
+	row.ShieldHolder:SetSize(COMPACT_BADGE, row.rowHeight)
+	row.ShieldHolder:SetPoint("RIGHT", -COMPACT_SIDE, 0)
+	row.Shield:ClearAllPoints()
+	row.Shield:SetPoint("TOP", 0, -3)
+	row.Date:ClearAllPoints()
+	row.Date:SetPoint("BOTTOM", 0, 4)
+	row.Name:SetFontObject("GameFontHighlight")
+	row.Name:SetJustifyH("LEFT")
+	row.Name:SetWordWrap(true)
+	row.Name:SetMaxLines(2)
+	row.Description:ClearAllPoints()
+	row.Description:SetPoint("TOPLEFT", row.Name, "BOTTOMLEFT", 0, -2)
+	row.Description:SetPoint("TOPRIGHT", row.Name, "BOTTOMRIGHT", 0, -2)
+	row.Description:SetJustifyH("LEFT")
+	row.Description:SetWordWrap(false)
+	row.Description:SetMaxLines(1)
+	row.CenterText = CenterText
+	CenterText(row)
+end
+
+function AS:CreateRow(parent, height, style)
 	height = height or 84 -- ACHIEVEMENTBUTTON_COLLAPSEDHEIGHT
 	local row = CreateFrame("Button", nil, parent, "TooltipBorderBackdropTemplate")
 	row:SetHeight(height)
@@ -279,6 +328,7 @@ function AS:CreateRow(parent, height)
 
 	-- The icon: AchievementIconFrameTemplate's 60 square at 8, -9, a 50 icon in the 72 ring.
 	local iconHolder = CreateFrame("Frame", nil, row)
+	row.IconHolder = iconHolder
 	iconHolder:SetSize(60, 60)
 	iconHolder:SetPoint("TOPLEFT", 8, -9)
 	local icon = iconHolder:CreateTexture(nil, "ARTWORK", nil, 1)
@@ -294,6 +344,7 @@ function AS:CreateRow(parent, height)
 	-- The shield: the window's 64 square at -6, 0, the art 6 down inside it; the points in its middle, the
 	-- date under it (DateCompleted: its top 6 up into the square's bottom).
 	local shieldHolder = CreateFrame("Frame", nil, row)
+	row.ShieldHolder = shieldHolder
 	shieldHolder:SetSize(64, 64)
 	shieldHolder:SetPoint("TOPRIGHT", -6, 0)
 	local shield = shieldHolder:CreateTexture(nil, "ARTWORK", nil, 1)
@@ -334,7 +385,11 @@ function AS:CreateRow(parent, height)
 	row.SetEarned, row.SetShieldAtlas, row.SetProgress = SetEarned, SetShieldAtlas, SetRowProgress
 	SetShieldAtlas(row, "ui-achievement-shield-nopoints")
 	SetEarned(row, true)
+	row.CenterText = function() end
+	if style == "compact" then
+		Compact(row)
+	end
 	return row
 end
 
-XpieUI:RegisterLib("AchievementStyle", 2, AS)
+XpieUI:RegisterLib("AchievementStyle", 3, AS)

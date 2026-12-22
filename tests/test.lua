@@ -729,7 +729,7 @@ end
 
 -- AchievementStyle --------------------------------------------------------------------------------------
 do
-	local AS = XpieUI:Lib("AchievementStyle", 2)
+	local AS = XpieUI:Lib("AchievementStyle", 3)
 	local parent = CreateFrame("Frame")
 	local panel = AS:CreatePanel(parent)
 	check(panel.Content and panel.Border and panel.Background, "AchievementStyle: a panel with wood border and parchment")
@@ -761,6 +761,17 @@ do
 	check(row.Highlight.shown and entered, "hover: the window's border, and the addon's own call")
 	row.scripts.OnLeave(row)
 	check(not row.Highlight.shown and left, "leave: border off")
+	-- v3: the compact badge row (62 tall): name and description centered together on the row.
+	local compact = AS:CreateRow(panel.Content, 62, "compact")
+	compact.Name:SetText("Brownell's Blue Striped Racer")
+	compact.Description:SetText("Northern Stranglethorn")
+	compact.Name.GetStringHeight = function() return 24 end
+	compact.Description.GetStringHeight = function() return 10 end
+	local tops = {}
+	compact.Name.SetPoint = function(_, point, x, y) tops[point] = y end
+	compact:CenterText()
+	check(compact.rowHeight == 62 and tops.TOPLEFT == -13 and tops.TOPRIGHT == -13,
+		"compact: the name and zone (24 + 2 + 10) centered on 62")
 end
 
 -- StandingBar ---------------------------------------------------------------------------------------------
