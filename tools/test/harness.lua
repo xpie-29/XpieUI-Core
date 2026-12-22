@@ -127,6 +127,8 @@ local function NewFrame(_, name, parent, template)
 		function tex:SetTexture(file) self.file = file; self.atlas = nil end
 		function tex:SetTexCoord(l, r, t, b) self.texCoord = { l, r, t, b } end
 		function tex:SetSize(w, h) self.width, self.height = w, h end
+		function tex:SetSnapToPixelGrid(snap) self.snap = snap end
+		function tex:SetTexelSnappingBias(bias) self.snapBias = bias end
 		return setmetatable(tex, { __index = function(_, k)
 			if k == "SetText" or k == "SetFontObject" then return nil end
 			return noop
