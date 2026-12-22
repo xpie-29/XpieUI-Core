@@ -420,7 +420,9 @@ H.toasts = {}
 H.sounds = {}
 _G.SOUNDKIT = { UI_EPICLOOT_TOAST = 31578, UI_LEGENDARY_LOOT_TOAST = 63971, UI_PROFESSIONS_NEW_RECIPE_LEARNED_TOAST = 73919 }
 _G.PlaySound = function(id) H.sounds[#H.sounds + 1] = id end
-_G.AlertFrame = { AddQueuedAlertFrameSubSystem = function(_, template, setUp)
+-- A toast queue on a holder (the game's AlertFrame, or one made with AlertContainerMixin): each toast is
+-- recorded in H.toasts with its holder.
+local function AddQueuedAlertFrameSubSystem(holder, template, setUp)
 	return { AddAlert = function(_, ...)
 		local frame = CreateFrame("Frame")
 		frame.Label = frame:CreateFontString()
@@ -432,13 +434,21 @@ _G.AlertFrame = { AddQueuedAlertFrameSubSystem = function(_, template, setUp)
 			frame.Shield = { Points = frame:CreateFontString(), Icon = frame:CreateTexture() }
 		end
 		setUp(frame, ...)
-		local toast = { template = template, item = rawget(frame, "item"), label = frame.Label.text }
+		local toast = { template = template, item = rawget(frame, "item"), label = frame.Label.text, holder = holder }
 		if template == "AchievementAlertFrameTemplate" then
 			toast.title, toast.name, toast.icon, toast.id = frame.Unlocked.text, frame.Name.text, frame.Icon.Texture.icon, rawget(frame, "id")
 		end
 		H.toasts[#H.toasts + 1] = toast
 	end }
-end }
+end
+_G.AlertFrame = { AddQueuedAlertFrameSubSystem = AddQueuedAlertFrameSubSystem, AreAlertsEnabled = function() return true end }
+_G.AlertContainerMixin = { OnLoad = noop, SetEnabledFlag = noop, AddQueuedAlertFrameSubSystem = AddQueuedAlertFrameSubSystem }
+_G.Mixin = _G.Mixin or function(object, ...)
+	for _, mixin in ipairs({ ... }) do
+		for k, v in pairs(mixin) do object[k] = v end
+	end
+	return object
+end
 _G.LootWonAlertFrame_SetUp = function(frame, link)
 	frame.item = link
 	frame.Label:SetText("You received")
