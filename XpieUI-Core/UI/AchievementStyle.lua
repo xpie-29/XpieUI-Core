@@ -150,15 +150,41 @@ function AS:CreateBar(parent, height)
 	return bar
 end
 
--- The small bar under a not-earned row's description: the skills bar fill on a dark track, its text centered.
+-- The small bar under a not-earned row's description, as the window's AchievementProgressBarTemplate
+-- (Blizzard_AchievementUI.xml 12.1.7): 212 x 14, the 0.6 green UI-StatusBar fill on a 40% black track, framed by
+-- UI-Achievement-ProgressBar-Border in three pieces (6 out at the sides, 5 above and below), the text centered.
+local PROGRESS_BORDER = DIR .. "UI-Achievement-ProgressBar-Border"
 local function CreateSmallBar(parent)
 	local bar = CreateFrame("StatusBar", nil, parent)
-	bar:SetSize(200, 11)
-	bar:SetStatusBarTexture("Interface\\PaperDollInfoFrame\\UI-Character-Skills-Bar")
-	bar:SetStatusBarColor(0, 0.6, 0)
+	bar:SetSize(212, 14)
+	bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+	bar:SetStatusBarColor(0, 0.6, 0, 1)
+	local fill = bar:GetStatusBarTexture()
+	if fill and fill.SetDrawLayer then
+		fill:SetDrawLayer("BORDER")
+	end
 	local track = bar:CreateTexture(nil, "BACKGROUND")
-	track:SetColorTexture(0, 0, 0, 0.6)
+	track:SetColorTexture(0, 0, 0, 0.4)
 	track:SetAllPoints()
+	bar.Track = track
+	local left = bar:CreateTexture(nil, "ARTWORK")
+	left:SetTexture(PROGRESS_BORDER)
+	left:SetTexCoord(0, 0.0625, 0, 0.75)
+	left:SetWidth(16)
+	left:SetPoint("TOPLEFT", -6, 5)
+	left:SetPoint("BOTTOMLEFT", -6, -5)
+	local right = bar:CreateTexture(nil, "ARTWORK")
+	right:SetTexture(PROGRESS_BORDER)
+	right:SetTexCoord(0.812, 0.8745, 0, 0.75)
+	right:SetWidth(16)
+	right:SetPoint("TOPRIGHT", 6, 5)
+	right:SetPoint("BOTTOMRIGHT", 6, -5)
+	local center = bar:CreateTexture(nil, "ARTWORK")
+	center:SetTexture(PROGRESS_BORDER)
+	center:SetTexCoord(0.0625, 0.812, 0, 0.75)
+	center:SetPoint("TOPLEFT", left, "TOPRIGHT")
+	center:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT")
+	bar.BorderLeft, bar.BorderRight, bar.BorderCenter = left, right, center
 	local text = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 	text:SetPoint("CENTER", 0, 0)
 	bar.Text = text
@@ -376,7 +402,7 @@ function AS:CreateRow(parent, height, style)
 	description:SetMaxLines(2)
 	row.Description = description
 	local progress = CreateSmallBar(row)
-	progress:SetPoint("TOP", description, "BOTTOM", 0, -3)
+	progress:SetPoint("TOP", description, "BOTTOM", 0, -8) -- the border sits 5 above the bar
 	row.Progress = progress
 
 	row.Highlight = CreateHighlight(row)

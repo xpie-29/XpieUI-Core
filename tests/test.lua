@@ -761,6 +761,11 @@ do
 	check(row.Highlight.shown and entered, "hover: the window's border, and the addon's own call")
 	row.scripts.OnLeave(row)
 	check(not row.Highlight.shown and left, "leave: border off")
+	-- A row's progress bar is framed like the window's (AchievementProgressBarTemplate): three border pieces.
+	local framed = AS:CreateRow(panel.Content)
+	check(rawget(framed.Progress, "BorderLeft") and rawget(framed.Progress, "BorderCenter")
+		and rawget(framed.Progress, "BorderRight") and rawget(framed.Progress, "Track"),
+		"row progress: the window's bordered bar")
 	-- v3: the compact badge row (62 tall): name and description centered together on the row.
 	local compact = AS:CreateRow(panel.Content, 62, "compact")
 	compact.Name:SetText("Brownell's Blue Striped Racer")

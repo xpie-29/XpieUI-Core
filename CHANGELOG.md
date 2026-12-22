@@ -4,6 +4,8 @@ Breaking changes for addons bump `XpieUI.API` and get an entry here (see `docs/X
 
 ## Unreleased: API 1
 
+- `AchievementStyle` (still v3): a row's progress bar (`row:SetProgress`) is now drawn as the window's AchievementProgressBarTemplate: 212 x 14, the 0.6 green UI-StatusBar fill on a 40% black track, framed by UI-Achievement-ProgressBar-Border in three pieces. It sits 8 under the description, to leave room for the border.
+
 - `AchievementStyle` v3: `CreateRow(parent, height, "compact")`, a badge row (Jeremy's Legendary trophy row): no title band; 6 | icon ring 48 | 6 | name and description | 4 | badge 56 (the shield on top, the date under it) | 6. The name takes up to two lines, then "..."; `row:CenterText()` centers the name and description together after they're set. Rows expose `row.IconHolder` and `row.ShieldHolder`. Harness: font strings answer `GetText`.
 
 - `AchievementStyle` v2 (Jeremy, in game): rows show the achievement window's hover border (its 8-piece reputation-bar highlight) and call the addon's `row.onEnter` / `row.onLeave`, so an addon no longer sets the row's OnEnter/OnLeave. Rows are laid out as the window's row (Jeremy: its layout over ours): 84 tall by default, the icon top left (60 square, 50 icon, 72 ring), the shield top right at its own size (default 60 x 56) with the date under it, the name in the title band (GameFontHighlightMedium), the description 30 from the top, up to two lines. Harness: `UnitName`, `H.settingsChoices[variable]()` (a dropdown's choices as they are now), and a control's `AddModifyPredicate` (`H.settings[variable].enabled()`).
