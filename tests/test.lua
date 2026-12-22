@@ -667,6 +667,9 @@ local plainBar = RankBar:Create(CreateFrame("Frame"))
 check(rawget(plainBar, "template") == nil and plainBar.Bar, "without Blizzard's profession code: a plain bar")
 check(plainBar:ShowSkillLine(2592) and plainBar.Text.text == "Classic Fishing 88/300", "plain bar: name and skill")
 check(plainBar:ShowSkillLine(9999) == false and plainBar:ShowSkillLine(nil) == false, "no data: hidden")
+H.skills[2593] = { professionName = "Outland Fishing", skillLevel = 0, maxSkillLevel = 0, skillModifier = 0 }
+check(plainBar:ShowSkillLine(2593) == false and not plainBar:IsShown(), "an unlearned line (0/0): no bar")
+H.skills[2593] = nil
 
 -- ProfessionTab -----------------------------------------------------------------------------------------
 local ProfessionTab = XpieUI:Lib("ProfessionTab", 1)
