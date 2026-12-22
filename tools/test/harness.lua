@@ -211,6 +211,7 @@ _G.Enum = { LootSlotType = { Item = 1 }, UIMapType = { Zone = 3 }, TooltipDataTy
 	ItemClass = { Weapon = 2 }, ItemWeaponSubclass = { Fishingpole = 20 } }
 _G.TooltipDataProcessor = { AddTooltipPostCall = function(_, fn) H.tooltipPostCall = fn end }
 _G.UnitFullName = function() return "Tester", "TestRealm" end
+_G.UnitName = function() return "Tester", nil end
 _G.INVSLOT_MAINHAND = 16
 _G.C_PaperDollInfo = {
 	GetInventorySlotInfo = function(name)
@@ -485,6 +486,9 @@ local function Control(kind)
 			-- H.settingsOptions[variable]: the dropdown's choices, as { value, label }
 			H.settingsOptions = H.settingsOptions or {}
 			H.settingsOptions[variable] = options()
+			-- H.settingsChoices[variable](): the choices as the dropdown would show them now (they can change)
+			H.settingsChoices = H.settingsChoices or {}
+			H.settingsChoices[variable] = options
 		elseif kind == "slider" then
 			H.settings[variable].options = options
 		end

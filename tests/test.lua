@@ -722,7 +722,7 @@ end
 
 -- AchievementStyle --------------------------------------------------------------------------------------
 do
-	local AS = XpieUI:Lib("AchievementStyle", 1)
+	local AS = XpieUI:Lib("AchievementStyle", 2)
 	local parent = CreateFrame("Frame")
 	local panel = AS:CreatePanel(parent)
 	check(panel.Content and panel.Border and panel.Background, "AchievementStyle: a panel with wood border and parchment")
@@ -744,6 +744,17 @@ do
 	row:SetShieldAtlas("ui-achievement-shield-1", 63, 56)
 	row:SetEarned(true)
 	check(row.shieldAtlas == "ui-achievement-shield-1", "another shield keeps its atlas")
+	local sw, sh
+	row.Shield.SetSize = function(_, w, h) sw, sh = w, h end
+	row:SetShieldAtlas("ui-achievement-shield-1", 63, 56)
+	check(sh == 48 and math.abs(sw - 48 * 63 / 56) < 0.01,
+		"the shield fills the row's height (60, 6 clear above and below), in its own shape")
+	local entered, left
+	row.onEnter, row.onLeave = function() entered = true end, function() left = true end
+	row.scripts.OnEnter(row)
+	check(row.Highlight.shown and entered, "hover: the window's border, and the addon's own call")
+	row.scripts.OnLeave(row)
+	check(not row.Highlight.shown and left, "leave: border off")
 end
 
 -- StandingBar ---------------------------------------------------------------------------------------------

@@ -11,7 +11,7 @@
 --             unearned: the desaturated parchment and band, grey border, greyed icon and shield, as the
 --             window's Desaturate does. An icon in the achievement icon frame, a shield on the right.
 --
---   local AS = XpieUI:Lib("AchievementStyle", 1)
+--   local AS = XpieUI:Lib("AchievementStyle", 2)
 --   local panel = AS:CreatePanel(parent)              -- place and size it; put content inside panel.Content
 --   local header = AS:CreateHeader(parent, text)      -- 20 tall; header.Title, header.Right (right-aligned)
 --   local bar = AS:CreateBar(parent, height)          -- bar.Label (left), bar.Text (right)
@@ -20,7 +20,11 @@
 --                                                     -- row.Shield, row.ShieldText, row.ShieldSubText,
 --                                                     -- row.Progress (a small Bar, hidden until used)
 --   row:SetEarned(earned)                             -- full color, or the not-earned look
---   row:SetShieldAtlas(atlas, width, height)          -- default: ui-achievement-shield-nopoints, 34 x 32
+--   row:SetShieldAtlas(atlas, width, height)          -- default: ui-achievement-shield-nopoints, 34 x 32;
+--                                                     -- width and height set its shape: the shield fills
+--                                                     -- the row's height (6 clear above and below) (v2)
+--   row.onEnter, row.onLeave = fn, fn                 -- called on hover (v2): the row shows the window's
+--                                                     -- hover border itself, so don't set its OnEnter/OnLeave
 --   row:SetProgress(value, max, text)                 -- the small bar under the description; nil hides it
 local AS = {}
 local Style = XpieUI:Lib("Style", 2)
@@ -183,10 +187,68 @@ local function SetEarned(row, earned)
 	end
 end
 
+-- The shield fills the row's height, 6 clear above and below (Jeremy: not small and low in the corner).
+local SHIELD_PAD = 6
 local function SetShieldAtlas(row, atlas, width, height)
 	row.shieldAtlas = atlas
 	row.Shield:SetAtlas(atlas)
-	row.Shield:SetSize(width or 34, height or 32)
+	local h = row.rowHeight - 2 * SHIELD_PAD
+	row.Shield:SetSize(h * (width or 34) / (height or 32), h)
+end
+
+-- The achievement window's hover border (AchievementTemplate's Highlight, Blizzard_AchievementUI.xml 12.1.7): the
+-- reputation bar's highlight in 8 pieces, added, just outside the row's edge.
+local HIGHLIGHT = "Interface\\PaperDollInfoFrame\\UI-Character-ReputationBar-Highlight"
+local HIGHLIGHT_PIECES = {
+	TopLeft = { 16, 16, "TOPLEFT", -1, 2, 0.06640625, 0, 0.4375, 0.65625 },
+	BottomLeft = { 16, 16, "BOTTOMLEFT", -1, -2, 0.06640625, 0, 0.65625, 0.4375 },
+	TopRight = { 16, 16, "TOPRIGHT", 1, 2, 0, 0.06640625, 0.4375, 0.65625 },
+	BottomRight = { 16, 16, "BOTTOMRIGHT", 1, -2, 0, 0.06640625, 0.65625, 0.4375 },
+}
+local function CreateHighlight(row)
+	local highlight = CreateFrame("Frame", nil, row)
+	highlight:SetAllPoints()
+	highlight:EnableMouse(false)
+	highlight:SetFrameLevel(row:GetFrameLevel() + 5)
+	highlight:Hide()
+	local pieces = {}
+	local function Piece(coords)
+		local t = highlight:CreateTexture(nil, "OVERLAY")
+		t:SetTexture(HIGHLIGHT)
+		t:SetBlendMode("ADD")
+		t:SetTexCoord(unpack(coords))
+		return t
+	end
+	for key, def in pairs(HIGHLIGHT_PIECES) do
+		local t = Piece({ def[6], def[7], def[8], def[9] })
+		t:SetSize(def[1], def[2])
+		t:SetPoint(def[3], def[4], def[5])
+		pieces[key] = t
+	end
+	local function Span(coords, a, aPoint, b, bPoint)
+		local t = Piece(coords)
+		t:SetPoint("TOPLEFT", a, aPoint)
+		t:SetPoint("BOTTOMRIGHT", b, bPoint)
+	end
+	Span({ 0, 0.015, 0.4375, 0.65625 }, pieces.TopLeft, "TOPRIGHT", pieces.TopRight, "BOTTOMLEFT")
+	Span({ 0, 0.015, 0.65625, 0.4375 }, pieces.BottomLeft, "TOPRIGHT", pieces.BottomRight, "BOTTOMLEFT")
+	Span({ 0.06640625, 0, 0.65625, 0.6 }, pieces.TopLeft, "BOTTOMLEFT", pieces.BottomLeft, "TOPRIGHT")
+	Span({ 0, 0.06640625, 0.65625, 0.6 }, pieces.TopRight, "BOTTOMLEFT", pieces.BottomRight, "TOPRIGHT")
+	return highlight
+end
+
+local function RowOnEnter(row)
+	row.Highlight:Show()
+	if row.onEnter then
+		row.onEnter(row)
+	end
+end
+
+local function RowOnLeave(row)
+	row.Highlight:Hide()
+	if row.onLeave then
+		row.onLeave(row)
+	end
 end
 
 local function SetRowProgress(row, value, max, text)
@@ -203,6 +265,7 @@ function AS:CreateRow(parent, height)
 	height = height or 60
 	local row = CreateFrame("Button", nil, parent, "TooltipBorderBackdropTemplate")
 	row:SetHeight(height)
+	row.rowHeight = height
 	local background = row:CreateTexture(nil, "BACKGROUND")
 	background:SetPoint("TOPLEFT", 3, -3)
 	background:SetPoint("BOTTOMRIGHT", -3, 3)
@@ -228,7 +291,7 @@ function AS:CreateRow(parent, height)
 	row.IconFrame = iconFrame
 
 	local shield = row:CreateTexture(nil, "ARTWORK", nil, 1)
-	shield:SetPoint("BOTTOMRIGHT", -12, 6)
+	shield:SetPoint("RIGHT", -10, 0)
 	row.Shield = shield
 	local shieldText = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
 	shieldText:SetPoint("CENTER", shield, "CENTER", 0, 4)
@@ -236,8 +299,9 @@ function AS:CreateRow(parent, height)
 	local shieldSub = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	shieldSub:SetPoint("TOP", shieldText, "BOTTOM", 0, 0)
 	row.ShieldSubText = shieldSub
+	-- The date: low on the right, over the shield's foot, as the window shows it.
 	local date = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	date:SetPoint("BOTTOM", shield, "TOP", 0, 1)
+	date:SetPoint("BOTTOM", shield, "BOTTOM", 0, 2)
 	row.Date = date
 
 	local name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -255,10 +319,13 @@ function AS:CreateRow(parent, height)
 	progress:SetPoint("TOP", description, "BOTTOM", 0, -3)
 	row.Progress = progress
 
+	row.Highlight = CreateHighlight(row)
+	row:SetScript("OnEnter", RowOnEnter)
+	row:SetScript("OnLeave", RowOnLeave)
 	row.SetEarned, row.SetShieldAtlas, row.SetProgress = SetEarned, SetShieldAtlas, SetRowProgress
 	SetShieldAtlas(row, "ui-achievement-shield-nopoints")
 	SetEarned(row, true)
 	return row
 end
 
-XpieUI:RegisterLib("AchievementStyle", 1, AS)
+XpieUI:RegisterLib("AchievementStyle", 2, AS)
