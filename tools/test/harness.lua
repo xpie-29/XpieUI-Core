@@ -564,6 +564,8 @@ _G.CreateFromMixins = _G.CreateFromMixins or function(...) return Mixin({}, ...)
 -- template's mixin, OnLoad and OnAcquired run as AcquirePin does.
 _G.MapCanvasMixin = {
 	OnLoad = function(self)
+		-- As in game (EvaluateLockReasons, from OnLoad): the canvas needs a BorderFrame child.
+		assert(rawget(self, "BorderFrame"), "Blizzard_MapCanvas.lua:1021: attempt to index field 'BorderFrame' (a nil value)")
 		self.providers, self.pins = {}, {}
 		self.levels = { AddFrameLevel = noop }
 		H.mapCanvas = self
