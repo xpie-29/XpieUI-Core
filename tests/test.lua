@@ -680,6 +680,7 @@ end
 -- Toast positions (Notify v4) ------------------------------------------------------------------------------
 do
 	local Notify = XpieUI:Lib("Notify", 4)
+	SettingsPanel = SettingsPanel or CreateFrame("Frame")
 	XpieUI_CoreDB = XpieUI_CoreDB or {}
 	XpieUI_CoreDB.toasts = nil
 	H.toasts = {}
@@ -703,8 +704,14 @@ do
 	mover.scripts.OnDragStop(mover)
 	check(XpieUI_CoreDB.toasts.achievement and XpieUI_CoreDB.toasts.achievement.x == 12 and XpieUI_CoreDB.toasts.achievement.y == 550,
 		"dropped: its spot saved (from the bottom middle of the screen)")
+	check(rawget(mover, "Name") and mover.Name.text == "Greenhorn" and rawget(movers.item, "Label").text == "Added to your journal",
+		"the pictures show the addon's sample words")
 	Notify.SetToastsUnlocked(false)
 	check(not Notify.AreToastsUnlocked() and not mover.shown and not movers.item.shown, "locking hides the samples")
+	-- Closing Options locks them too.
+	Notify.SetToastsUnlocked(true)
+	SettingsPanel.hooks.OnHide(SettingsPanel)
+	check(not Notify.AreToastsUnlocked() and not mover.shown, "closing Options locks the toasts")
 
 	-- Moved: that kind shows in a holder of its own; the other stays with the game's toasts.
 	H.toasts = {}
