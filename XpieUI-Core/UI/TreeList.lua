@@ -53,6 +53,8 @@
 local TreeList = {}
 
 local ROW_HEIGHT = 21
+local BAR_HEIGHT = 32 -- a bar's art, shown: the bar and its shadow
+local BAR_CUT = ROW_HEIGHT / BAR_HEIGHT -- where a bar meets the next row
 local LEFT_PAD = 3
 local ICON_SIZE = 14
 
@@ -139,38 +141,43 @@ local function ShowTooltip(row, node)
 end
 
 -- A bar drawn in three pieces from one atlas: its ends at their own size, only the plain middle stretched, so it
--- keeps the Auction House's shape at any list width. piece.atlas, piece.shown and piece.blend are what it was last
--- given. Without the atlas's info (GetAtlasInfo) the middle shows the whole atlas, stretched.
+-- keeps the Auction House's shape at any list width. Every piece's texture coordinates are set here, from the atlas's
+-- info, so a row reused for another level never keeps the last one's. piece.atlas, piece.shown and piece.blend are
+-- what it was last given. Without the atlas's info (GetAtlasInfo) the middle shows the whole atlas, stretched.
 local PieceMixin = {}
 
-local function CreatePiece(row, layer)
+local function CreatePiece(row, layer, sublevel)
 	local piece = Mixin({ row = row }, PieceMixin)
-	piece.Left = row:CreateTexture(nil, layer)
-	piece.Middle = row:CreateTexture(nil, layer)
-	piece.Right = row:CreateTexture(nil, layer)
+	piece.Left = row:CreateTexture(nil, layer, nil, sublevel)
+	piece.Middle = row:CreateTexture(nil, layer, nil, sublevel)
+	piece.Right = row:CreateTexture(nil, layer, nil, sublevel)
 	return piece
 end
 
--- caps: { left, right } in the atlas's own pixels (nil: the whole atlas stretches).
-function PieceMixin:SetAtlas(atlas, caps)
+-- caps: { left, right } in the atlas's own pixels (nil: none, the whole art stretches). top, bottom: the part of
+-- the art's height to show (0 to 1; default all of it).
+function PieceMixin:SetAtlas(atlas, caps, top, bottom)
 	self.atlas = atlas
-	local info = caps and C_Texture.GetAtlasInfo(atlas)
+	caps, top, bottom = caps or { 0, 0 }, top or 0, bottom or 1
+	local info = C_Texture.GetAtlasInfo(atlas)
 	local rawW = info and (info.rawSize and info.rawSize.x or info.width)
-	if not (rawW and rawW > 0) then
-		self.Middle:SetAtlas(atlas, false) -- also sets its texture coordinates
+	local rawH = info and (info.rawSize and info.rawSize.y or info.height)
+	if not (rawW and rawW > 0 and rawH and rawH > 0) then
+		self.Middle:SetAtlas(atlas, false)
 		self.caps = nil
 		return
 	end
 	local l, r, t, b = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
 	local uL, uR = l + (r - l) * caps[1] / rawW, r - (r - l) * caps[2] / rawW
+	local vT, vB = t + (b - t) * top, t + (b - t) * bottom
 	local file = info.file or info.filename
 	for _, tex in ipairs({ self.Left, self.Middle, self.Right }) do
 		tex:SetTexture(file)
 	end
-	self.Left:SetTexCoord(l, uL, t, b)
-	self.Middle:SetTexCoord(uL, uR, t, b)
-	self.Right:SetTexCoord(uR, r, t, b)
-	self.caps = { caps[1], caps[2], info.rawSize and info.rawSize.y or info.height }
+	self.Left:SetTexCoord(l, uL, vT, vB)
+	self.Middle:SetTexCoord(uL, uR, vT, vB)
+	self.Right:SetTexCoord(uR, r, vT, vB)
+	self.caps = { caps[1], caps[2], rawH * (bottom - top) }
 end
 
 -- Fills the row from left to right (offsets from its TOPLEFT and TOPRIGHT), height tall.
@@ -182,9 +189,9 @@ function PieceMixin:Place(left, right, top, height)
 	if caps then
 		local scale = height / caps[3]
 		self.Left:SetPoint("TOPLEFT", self.row, "TOPLEFT", left, top)
-		self.Left:SetSize(caps[1] * scale, height)
+		self.Left:SetSize(math.max(caps[1] * scale, 0.001), height)
 		self.Right:SetPoint("TOPRIGHT", self.row, "TOPRIGHT", right, top)
-		self.Right:SetSize(caps[2] * scale, height)
+		self.Right:SetSize(math.max(caps[2] * scale, 0.001), height)
 		self.Middle:SetPoint("TOPLEFT", self.Left, "TOPRIGHT")
 		self.Middle:SetPoint("BOTTOMRIGHT", self.Right, "BOTTOMLEFT")
 	else
@@ -197,9 +204,10 @@ end
 
 function PieceMixin:SetShown(shown)
 	self.shown = shown and true or false
+	local caps = self.caps
 	self.Middle:SetShown(self.shown)
-	self.Left:SetShown(self.shown and self.caps ~= nil)
-	self.Right:SetShown(self.shown and self.caps ~= nil)
+	self.Left:SetShown(self.shown and caps ~= nil and caps[1] > 0)
+	self.Right:SetShown(self.shown and caps ~= nil and caps[2] > 0)
 end
 function PieceMixin:Show() self:SetShown(true) end
 function PieceMixin:Hide() self:SetShown(false) end
@@ -221,6 +229,7 @@ local function BuildRow(tree, row)
 	row.Lines:SetAtlas("auctionhouse-nav-button-tertiary-filterline", true)
 	row.Lines:SetPoint("LEFT", 18, 3)
 	row.NormalTexture = CreatePiece(row, "BACKGROUND")
+	row.Shadow = CreatePiece(row, "BACKGROUND", 1) -- the bar above's shadow, over this row's bar
 	row.HighlightTexture = CreatePiece(row, "BORDER")
 	row.HighlightTexture:Hide()
 	row.SelectedTexture = CreatePiece(row, "ARTWORK")
@@ -268,12 +277,24 @@ local function InitRow(tree, row, element)
 	local node, level = element.node, LEVELS[math.min(element.depth, #LEVELS)]
 	row.node, row.element = Source(node), element
 
+	-- A bar's art is 32 tall: the bar (about 20.5) and a soft shadow below it, over the next row's top. Where rows
+	-- overlap, the Auction House's upper bar is drawn over the lower one, its shadow dimming the lower bar's bright top
+	-- edge. Reused row frames don't keep a fixed order, so each bar stops at its row's bottom (the last one keeps its
+	-- shadow) and each row draws the shadow of the bar above it over its own top: every gap comes out the same.
 	if level.normal then
-		row.NormalTexture:SetAtlas(level.normal, level.normalCaps)
+		row.NormalTexture:SetAtlas(level.normal, level.normalCaps, 0, element.last and 1 or BAR_CUT)
 		row.NormalTexture:Show()
-		row.NormalTexture:Place(level.normalLeft, level.normalRight, 0, 32)
+		row.NormalTexture:Place(level.normalLeft, level.normalRight, 0, element.last and BAR_HEIGHT or ROW_HEIGHT)
 	else
 		row.NormalTexture:Hide()
+	end
+	local above = element.shadowFrom and LEVELS[element.shadowFrom]
+	if above then
+		row.Shadow:SetAtlas(above.normal, above.normalCaps, BAR_CUT, 1)
+		row.Shadow:Show()
+		row.Shadow:Place(above.normalLeft, above.normalRight, 0, BAR_HEIGHT - ROW_HEIGHT)
+	else
+		row.Shadow:Hide()
 	end
 	row.Lines:SetShown(level.lines == true)
 	for _, piece in ipairs({ row.SelectedTexture, row.HighlightTexture }) do
@@ -338,6 +359,12 @@ function TreeMixin:Refresh()
 		end
 	end
 	Add(Filter(self.nodes or {}, text), 1)
+	-- Each row draws the shadow of the bar above it (see InitRow); the last row keeps its own.
+	for i, element in ipairs(rows) do
+		local above = rows[i - 1]
+		element.shadowFrom = above and LEVELS[math.min(above.depth, #LEVELS)].normal and math.min(above.depth, #LEVELS) or nil
+		element.last = i == #rows
+	end
 	self.view:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
 end
 
