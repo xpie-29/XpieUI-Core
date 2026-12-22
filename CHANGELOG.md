@@ -4,6 +4,8 @@ Breaking changes for addons bump `XpieUI.API` and get an entry here (see `docs/X
 
 ## Unreleased: API 1
 
+- `AchievementStyle` v3: `CreateRow(parent, height, "compact")`, a badge row (Jeremy's Legendary trophy row): no title band; 6 | icon ring 48 | 6 | name and description | 4 | badge 56 (the shield on top, the date under it) | 6. The name takes up to two lines, then "..."; `row:CenterText()` centers the name and description together after they're set. Rows expose `row.IconHolder` and `row.ShieldHolder`. Harness: font strings answer `GetText`.
+
 - `AchievementStyle` v2 (Jeremy, in game): rows show the achievement window's hover border (its 8-piece reputation-bar highlight) and call the addon's `row.onEnter` / `row.onLeave`, so an addon no longer sets the row's OnEnter/OnLeave. Rows are laid out as the window's row (Jeremy: its layout over ours): 84 tall by default, the icon top left (60 square, 50 icon, 72 ring), the shield top right at its own size (default 60 x 56) with the date under it, the name in the title band (GameFontHighlightMedium), the description 30 from the top, up to two lines. Harness: `UnitName`, `H.settingsChoices[variable]()` (a dropdown's choices as they are now), and a control's `AddModifyPredicate` (`H.settings[variable].enabled()`).
 - `Notify` v4 fix (in game 2026-12-22): the drag samples are now pictures drawn from the toasts' own art, not frames made from the toast templates (made outside the game's queue, those ignored their parent: they stayed on screen, out of place, after locking). Hover or drag lights a picture with its toast's glow. Closing Options locks the toasts. A moved toast now shows exactly where its picture stood (the game puts the first toast 10 above its holder).
 

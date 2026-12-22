@@ -88,6 +88,7 @@ local function NewFrame(_, name, parent, template)
 	function f:CreateFontString()
 		local fs = {}
 		function fs:SetText(t) self.text = t; H.logText = t end
+		function fs:GetText() return self.text end
 		function fs:SetFontObject(o) self.fontObject = o end
 		function fs:GetFontObject() return self.fontObject end
 		function fs:GetStringHeight() return 100 end
