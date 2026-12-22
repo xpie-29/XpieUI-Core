@@ -19,8 +19,9 @@
 --   nudged 1,-1 while the mouse is down. A row is "selected" when it or a row under it is (as the Auction House
 --   lights Weapons while One-Handed is picked). No expand buttons: clicking a row with rows under it opens or
 --   closes it.
---   The art is drawn at twice its shown size and isn't sliced: in a list wider than the Auction House's (168) the
---   bars stretch sideways.
+--   The art is drawn at twice its shown size. The bars and their select and highlight art are drawn in three pieces
+--   (ends measured from the art), so in a list wider than the Auction House's (168) only their plain middles
+--   stretch; level 3's soft row art stretches whole.
 --
 --   local TreeList = XpieUI:Lib("TreeList", 2)
 --   local tree = TreeList:Create(parent, {
@@ -58,14 +59,15 @@ local ICON_SIZE = 14
 -- Per level: the button art, the select and highlight art with their places, the text's font and inset.
 local LEVELS = {
 	{ -- category
-		normal = "auctionhouse-nav-button", normalLeft = -2, normalRight = 2,
-		select = "auctionhouse-nav-button-select", highlight = "auctionhouse-nav-button-highlight",
+		normal = "auctionhouse-nav-button", normalLeft = -2, normalRight = 2, normalCaps = { 16, 16 },
+		select = "auctionhouse-nav-button-select", highlight = "auctionhouse-nav-button-highlight", selectCaps = { 24, 24 },
 		selectLeft = 0, selectTop = 0, selectHeight = ROW_HEIGHT, highlightBlend = "BLEND",
 		font = "GameFontNormalSmall", textLeft = 8,
 	},
 	{ -- subCategory
-		normal = "auctionhouse-nav-button-secondary", normalLeft = 1, normalRight = 2,
+		normal = "auctionhouse-nav-button-secondary", normalLeft = 1, normalRight = 2, normalCaps = { 32, 16 },
 		select = "auctionhouse-nav-button-secondary-select", highlight = "auctionhouse-nav-button-secondary-highlight",
+		selectCaps = { 24, 24 },
 		selectLeft = 10, selectTop = 0, selectHeight = ROW_HEIGHT, highlightBlend = "BLEND",
 		font = "GameFontHighlightSmall", textLeft = 18,
 	},
@@ -136,6 +138,80 @@ local function ShowTooltip(row, node)
 	end
 end
 
+-- A bar drawn in three pieces from one atlas: its ends at their own size, only the plain middle stretched, so it
+-- keeps the Auction House's shape at any list width. piece.atlas, piece.shown and piece.blend are what it was last
+-- given. Without the atlas's info (GetAtlasInfo) the middle shows the whole atlas, stretched.
+local PieceMixin = {}
+
+local function CreatePiece(row, layer)
+	local piece = Mixin({ row = row }, PieceMixin)
+	piece.Left = row:CreateTexture(nil, layer)
+	piece.Middle = row:CreateTexture(nil, layer)
+	piece.Right = row:CreateTexture(nil, layer)
+	return piece
+end
+
+-- caps: { left, right } in the atlas's own pixels (nil: the whole atlas stretches).
+function PieceMixin:SetAtlas(atlas, caps)
+	self.atlas = atlas
+	local info = caps and C_Texture.GetAtlasInfo(atlas)
+	local rawW = info and (info.rawSize and info.rawSize.x or info.width)
+	if not (rawW and rawW > 0) then
+		self.Middle:SetAtlas(atlas, false) -- also sets its texture coordinates
+		self.caps = nil
+		return
+	end
+	local l, r, t, b = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
+	local uL, uR = l + (r - l) * caps[1] / rawW, r - (r - l) * caps[2] / rawW
+	local file = info.file or info.filename
+	for _, tex in ipairs({ self.Left, self.Middle, self.Right }) do
+		tex:SetTexture(file)
+	end
+	self.Left:SetTexCoord(l, uL, t, b)
+	self.Middle:SetTexCoord(uL, uR, t, b)
+	self.Right:SetTexCoord(uR, r, t, b)
+	self.caps = { caps[1], caps[2], info.rawSize and info.rawSize.y or info.height }
+end
+
+-- Fills the row from left to right (offsets from its TOPLEFT and TOPRIGHT), height tall.
+function PieceMixin:Place(left, right, top, height)
+	local caps = self.caps
+	self.Middle:ClearAllPoints()
+	self.Left:ClearAllPoints()
+	self.Right:ClearAllPoints()
+	if caps then
+		local scale = height / caps[3]
+		self.Left:SetPoint("TOPLEFT", self.row, "TOPLEFT", left, top)
+		self.Left:SetSize(caps[1] * scale, height)
+		self.Right:SetPoint("TOPRIGHT", self.row, "TOPRIGHT", right, top)
+		self.Right:SetSize(caps[2] * scale, height)
+		self.Middle:SetPoint("TOPLEFT", self.Left, "TOPRIGHT")
+		self.Middle:SetPoint("BOTTOMRIGHT", self.Right, "BOTTOMLEFT")
+	else
+		self.Middle:SetPoint("TOPLEFT", self.row, "TOPLEFT", left, top)
+		self.Middle:SetPoint("TOPRIGHT", self.row, "TOPRIGHT", right, top)
+		self.Middle:SetHeight(height)
+	end
+	self:SetShown(self.shown ~= false)
+end
+
+function PieceMixin:SetShown(shown)
+	self.shown = shown and true or false
+	self.Middle:SetShown(self.shown)
+	self.Left:SetShown(self.shown and self.caps ~= nil)
+	self.Right:SetShown(self.shown and self.caps ~= nil)
+end
+function PieceMixin:Show() self:SetShown(true) end
+function PieceMixin:Hide() self:SetShown(false) end
+function PieceMixin:IsShown() return self.shown ~= false end
+
+function PieceMixin:SetBlendMode(mode)
+	self.blend = mode
+	for _, tex in ipairs({ self.Left, self.Middle, self.Right }) do
+		tex:SetBlendMode(mode)
+	end
+end
+
 -- A row's frame: the art of every level, set up for one in InitRow.
 local function BuildRow(tree, row)
 	row.xuiRow = true
@@ -144,10 +220,10 @@ local function BuildRow(tree, row)
 	row.Lines = row:CreateTexture(nil, "BACKGROUND")
 	row.Lines:SetAtlas("auctionhouse-nav-button-tertiary-filterline", true)
 	row.Lines:SetPoint("LEFT", 18, 3)
-	row.NormalTexture = row:CreateTexture(nil, "BACKGROUND")
-	row.HighlightTexture = row:CreateTexture(nil, "BORDER")
+	row.NormalTexture = CreatePiece(row, "BACKGROUND")
+	row.HighlightTexture = CreatePiece(row, "BORDER")
 	row.HighlightTexture:Hide()
-	row.SelectedTexture = row:CreateTexture(nil, "ARTWORK")
+	row.SelectedTexture = CreatePiece(row, "ARTWORK")
 	row.SelectedTexture:SetBlendMode("ADD")
 	row.Text = row:CreateFontString(nil, "OVERLAY")
 	row.Text:SetJustifyH("LEFT")
@@ -192,23 +268,17 @@ local function InitRow(tree, row, element)
 	local node, level = element.node, LEVELS[math.min(element.depth, #LEVELS)]
 	row.node, row.element = Source(node), element
 
-	row.NormalTexture:ClearAllPoints()
 	if level.normal then
-		row.NormalTexture:SetAtlas(level.normal, false)
-		row.NormalTexture:SetPoint("TOPLEFT", level.normalLeft, 0)
-		row.NormalTexture:SetPoint("TOPRIGHT", level.normalRight, 0)
-		row.NormalTexture:SetHeight(32)
+		row.NormalTexture:SetAtlas(level.normal, level.normalCaps)
 		row.NormalTexture:Show()
+		row.NormalTexture:Place(level.normalLeft, level.normalRight, 0, 32)
 	else
 		row.NormalTexture:Hide()
 	end
 	row.Lines:SetShown(level.lines == true)
-	for _, tex in ipairs({ row.SelectedTexture, row.HighlightTexture }) do
-		tex:SetAtlas(tex == row.SelectedTexture and level.select or level.highlight, false)
-		tex:ClearAllPoints()
-		tex:SetPoint("TOPLEFT", level.selectLeft, level.selectTop)
-		tex:SetPoint("TOPRIGHT", 0, level.selectTop)
-		tex:SetHeight(level.selectHeight)
+	for _, piece in ipairs({ row.SelectedTexture, row.HighlightTexture }) do
+		piece:SetAtlas(piece == row.SelectedTexture and level.select or level.highlight, level.selectCaps)
+		piece:Place(level.selectLeft, 0, level.selectTop, level.selectHeight)
 	end
 	row.HighlightTexture:SetBlendMode(level.highlightBlend)
 
