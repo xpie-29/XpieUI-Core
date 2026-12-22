@@ -25,6 +25,8 @@
 --   tab:Close()        closes the window if it's open
 --   tab:IsShown()      our page is on screen
 --   tab.frame, tab.page, tab.tabID    once attached (nil before)
+-- Several tabs on one profession work (Fishing For Fun's Collection and Atlas): each answers opensTo for itself,
+-- and the window opens to the one that says "ours", or Blizzard's page when none does (tests cover each case).
 local ProfessionTab = {}
 local TabMixin = {}
 

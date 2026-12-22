@@ -67,7 +67,11 @@ local function NewFrame(_, name, parent, template)
 	function f:UnregisterEvent(e) self.events[e] = nil end
 	function f:SetScript(k, fn) self.scripts[k] = fn end
 	f.hooks = {}
-	function f:HookScript(k, fn) self.hooks[k] = fn end
+	-- As in game, every hook runs, in the order they were added.
+	function f:HookScript(k, fn)
+		local previous = self.hooks[k]
+		self.hooks[k] = previous and function(...) previous(...); fn(...) end or fn
+	end
 	f.attrs = {}
 	function f:SetAttribute(k, v) self.attrs[k] = v end
 	function f:GetAttribute(k) return self.attrs[k] end

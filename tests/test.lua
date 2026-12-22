@@ -676,6 +676,31 @@ local early = ProfessionTab:New({ profession = 356, name = "Second", opensTo = f
 	createPage = function(pf) return CreateFrame("Frame", nil, pf) end })
 check(early.frame == ProfessionsFrame and early.tabID == 3, "a tab made after the window's code loads attaches at once")
 
+-- Two tabs of ours on one profession (Fishing For Fun's Collection and Atlas): the window opens to the one the
+-- setting names, whichever it remembers.
+do
+	local function OpenWith(first, second, remembered)
+		opensTo = first
+		early.opts.opensTo = function() return second end
+		ProfessionsFrame.tab = remembered
+		C_TradeSkillUI.OpenTradeSkill(356)
+		H.RunTimers()
+		local shown = ProfessionsFrame:GetTab()
+		tab:Close()
+		return shown
+	end
+	check(OpenWith("native", "ours", 2) == 3, "two tabs: opens to the second when it's the one, though the first was last")
+	check(OpenWith("ours", "native", 3) == 2, "two tabs: opens to the first when it's the one, though the second was last")
+	check(OpenWith("native", "native", 3) == 1, "two tabs: Blizzard's page when neither is, whichever was last")
+	check(OpenWith("native", "native", 2) == 1, "two tabs: Blizzard's page when neither is (the first was last)")
+	opensTo = "native"
+	early.opts.opensTo = function() return "native" end
+	check(tab:Open() and ProfessionsFrame:GetTab() == 2, "two tabs: the first's Open")
+	check(early:Open() and ProfessionsFrame:GetTab() == 3 and early:IsShown() and not tab:IsShown(),
+		"two tabs: the second's Open, from the first")
+	tab:Close()
+end
+
 -- GuideCard ---------------------------------------------------------------------------------------------
 local GuideCard = XpieUI:Lib("GuideCard", 1)
 local guide = GuideCard:Create("XpieTest_Guide", 320)
