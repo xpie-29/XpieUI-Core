@@ -659,15 +659,21 @@ do
 
 	Notify = XpieUI:Lib("Notify", 3)
 	H.toasts, H.sounds = {}, {}
+	local loads = 0
+	AchievementFrame_LoadUI = function() loads = loads + 1; AchievementFrame = {} end
 	Notify.AchievementToast({ title = "Rank reached", name = "Seasoned Angler", icon = 136245,
 		sound = SOUNDKIT.UI_PROFESSIONS_NEW_RECIPE_LEARNED_TOAST })
 	local t = H.toasts[1]
 	check(t and t.template == "AchievementAlertFrameTemplate" and t.title == "Rank reached" and t.name == "Seasoned Angler"
 		and t.icon == 136245 and t.id == nil, "Notify.AchievementToast: the game's achievement popup, our lines, no achievement")
 	check(H.sounds[1] == SOUNDKIT.UI_PROFESSIONS_NEW_RECIPE_LEARNED_TOAST, "with the sound asked for")
+	check(loads == 1, "the achievement window loaded first, as the game does (the shield's OnLoad lives there)")
+	Notify.AchievementToast({ title = "Rank reached", name = "Angler" })
+	check(loads == 1, "only once")
+	AchievementFrame_LoadUI, AchievementFrame = nil, nil
 	AlertFrame = nil
 	Notify.AchievementToast({ title = "Rank reached", name = "Deckhand" })
-	check(#H.toasts == 1 and H.alerts[#H.alerts] == "Rank reached: Deckhand", "without the alert system: a notice")
+	check(#H.toasts == 2 and H.alerts[#H.alerts] == "Rank reached: Deckhand", "without the alert system: a notice")
 	AlertFrame = alertFrame
 end
 
