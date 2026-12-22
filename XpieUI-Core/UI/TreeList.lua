@@ -151,6 +151,12 @@ local function CreatePiece(row, layer, sublevel)
 	piece.Left = row:CreateTexture(nil, layer, nil, sublevel)
 	piece.Middle = row:CreateTexture(nil, layer, nil, sublevel)
 	piece.Right = row:CreateTexture(nil, layer, nil, sublevel)
+	-- Rows sit 21 apart, not a whole number of screen pixels, so pieces snapped to the pixel grid can land a pixel
+	-- apart where a bar meets the shadow above it (a faint light line in some gaps). Unsnapped, they meet exactly.
+	for _, tex in ipairs({ piece.Left, piece.Middle, piece.Right }) do
+		tex:SetSnapToPixelGrid(false)
+		tex:SetTexelSnappingBias(0)
+	end
 	return piece
 end
 

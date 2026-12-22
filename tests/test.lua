@@ -518,6 +518,8 @@ do
 		and nav.Left.height == 21 and nav.Right.width == 8,
 		"level 1 bar: 16 art pixels at each end, shown 8 wide (the art is twice its size); the middle stretches")
 	check(nav.Left.shown and nav.Middle.shown and nav.Right.shown, "all three pieces show")
+	check(nav.Left.snap == false and nav.Middle.snapBias == 0 and elwynn.Shadow.Right.snap == false,
+		"the pieces aren't snapped to the pixel grid, so a bar and the shadow above it meet exactly")
 	-- Even gaps: the row under a bar draws that bar's shadow (art rows 42 to 64) over its own top, 11 tall; the first
 	-- row has none; the last row's bar keeps its own shadow (32 tall).
 	local shadow = elwynn.Shadow
