@@ -67,6 +67,9 @@ end
 -- and icon, no points shield (laid out as the game lays out an achievement with no points). frame.id stays
 -- nil, so the template's click opens no achievement. The game plays its achievement sound from the event,
 -- not the toast, and has no SOUNDKIT for it, so the caller picks one (none by default).
+-- The template's shield runs AchievementShield_OnLoad, which lives in the achievement window
+-- (Blizzard_AchievementUI, load on demand): like the game (AlertFrames.lua, ACHIEVEMENT_EARNED), load it first,
+-- or the first popup warns "Unknown function AchievementShield_OnLoad".
 local achievementToasts
 
 local function SetUpAchievementToast(frame, info)
@@ -92,6 +95,9 @@ function Notify.AchievementToast(info)
 	if not (AlertFrame and AlertFrame.AddQueuedAlertFrameSubSystem) then
 		Notify.Alert(("%s: %s"):format(info.title or "", info.name or ""))
 		return
+	end
+	if not AchievementFrame and AchievementFrame_LoadUI then
+		AchievementFrame_LoadUI()
 	end
 	achievementToasts = achievementToasts
 		or AlertFrame:AddQueuedAlertFrameSubSystem("AchievementAlertFrameTemplate", SetUpAchievementToast, 2, 6)
