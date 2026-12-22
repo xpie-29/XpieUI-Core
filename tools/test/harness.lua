@@ -53,7 +53,7 @@ local CHILD_FIELDS = {}
 for _, k in ipairs({ "Name", "Left", "Right", "Middle", "Inset", "Icon", "Border", "Glow", "Highlight", "Selected",
 	"Sub", "Background", "Hover", "Count", "Status", "Text", "Stripe", "Bar", "resizeButton", "Extra", "searchBox", "filter",
 	"ExpansionDropdownButton", "ShowSkillLine", "Update", "xuiHeader", "xuiLeaf", "Label", "Right", "Lit", "node",
-	"treeNode", "customClickHandler", "collapsedShown" }) do
+	"treeNode", "customClickHandler", "collapsedShown", "xuiRow", "element", "fontString" }) do
 	CHILD_FIELDS[k] = true
 end
 local function NewFrame(_, name, parent, template)
@@ -115,12 +115,28 @@ local function NewFrame(_, name, parent, template)
 		return setmetatable(fs, { __index = function() return noop end })
 	end
 	-- Textures answer any call except text ones, so a texture used as a font string errors like in game.
+	-- tex.atlas, tex.shown (nil until shown or hidden) and tex.blend are what it was last given.
 	function f:CreateTexture()
-		return setmetatable({ isTexture = true }, { __index = function(_, k)
+		local tex = { isTexture = true }
+		function tex:SetAtlas(atlas) self.atlas = atlas end
+		function tex:Show() self.shown = true end
+		function tex:Hide() self.shown = false end
+		function tex:SetShown(v) self.shown = v and true or false end
+		function tex:IsShown() return self.shown ~= false end
+		function tex:SetBlendMode(mode) self.blend = mode end
+		return setmetatable(tex, { __index = function(_, k)
 			if k == "SetText" or k == "SetFontObject" then return nil end
 			return noop
 		end })
 	end
+	-- Buttons: f.fontString (SetFontString), its text (SetText), f.normalFont and f.highlightFont.
+	function f:SetFontString(fs) self.fontString = fs end
+	function f:SetText(t)
+		self.buttonText = t
+		if rawget(self, "fontString") then self.fontString:SetText(t) end
+	end
+	function f:SetNormalFontObject(o) self.normalFont = o end
+	function f:SetHighlightFontObject(o) self.highlightFont = o end
 	function f:GetPoint() return "CENTER", nil, "CENTER", 0, 0 end
 	function f:GetFrameLevel() return self.level end
 	function f:GetWidth() return 300 end

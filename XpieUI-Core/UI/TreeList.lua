@@ -1,61 +1,82 @@
--- TreeList: a collapsible nested text list in the look of the game's profession recipe list (the crafting page's
--- left column), for any page's 274-wide sidebar. Made for Fishing For Fun's Atlas (landmass > zone > area).
--- Checked against Blizzard's 12.1.7 UI source (Gethe/wow-ui-source, live = 12.1.7 (71586)):
---   The recipe list itself (ProfessionsRecipeListTemplate, Blizzard_ProfessionsTemplates, load on demand) calls
---   C_TradeSkillUI and fires Professions events, so it's copied, not inherited:
---   Frame: Professions-background-summarylist in an InsetFrameTemplate; SearchBoxTemplate (20 tall, TOPLEFT
---     13,-8); WowScrollBoxList 8,-35 to -20,5 with a MinimalScrollBar; CreateScrollBoxListTreeListView(10, 5, 5,
---     0, 5, 1) on a CreateTreeDataProvider().
---   Headers (nodes with children): the recipe list's category row, which is ListHeaderVisualTemplate +
---     ListHeaderMixin (Blizzard_SharedXML ListTemplates, always loaded; the mixin and its scripts added in code,
---     as ListHeaderCodeTemplate would): common-button-list-collapseExpand, the plus/minus collapse button on the
---     right, Game15Font_Shadow, NORMAL_FONT_COLOR, white on hover. 25 tall (20 + 5).
---   Leaves: the recipe row's pieces (ProfessionsRecipeListRecipeTemplate): 20 tall, GameFontHighlight_NoShadow,
---     Professions_Recipe_Hover (alpha 0.5) and Professions_Recipe_Active when selected, the tree-item click sound.
+-- TreeList: a nested navigation list in the look of the Auction House's category list (its Buy tab's left side:
+-- Weapons > One-Handed > One-Handed Axes), for any page's sidebar. Made for Fishing For Fun's Atlas
+-- (landmass > zone > fishing area). Version 2: version 1 had the profession recipe list's look (Jeremy: "modeled
+-- after the left side panel navigation on the auction house").
+-- Checked against Blizzard's 12.1.7 UI source (Gethe/wow-ui-source, live = 12.1.7 (71586)), Blizzard_AuctionHouseUI:
+--   AuctionCategoryButtonTemplate and AuctionHouseFilterButton_SetUp (Mainline/Shared CategoriesList) live in a
+--   load-on-demand addon that only loads at an auctioneer, so the art and measurements are copied, not inherited:
+--   List: AuctionHouseCategoriesListTemplate, an InsetFrameTemplate with auctionhouse-background-categories at 3,-3;
+--     a WowScrollBoxList 3,-6 to -25,2 and a MinimalScrollBar 6 to its right; CreateScrollBoxListLinearView with
+--     left padding 3 and no spacing; rows 21 tall (the template's size).
+--   Level 1 (category): auctionhouse-nav-button (TOPLEFT -2,0, 4 wider than the row, 32 tall), -select (ADD) and
+--     -highlight (BLEND) the row's size; GameFontNormalSmall (gold), text at 8.
+--   Level 2 (subCategory): auctionhouse-nav-button-secondary (TOPLEFT 1,0, 1 wider, 32 tall), -secondary-select and
+--     -secondary-highlight from 10 to the right edge; GameFontHighlightSmall (white), text at 18.
+--   Level 3 (subSubCategory): no button art; the tree line auctionhouse-nav-button-tertiary-filterline (atlas size,
+--     LEFT 18,3); auctionhouse-ui-row-select and -row-highlight (ADD) from 16 to the right edge, 18 tall, 2 down;
+--     GameFontHighlightSmall, text at 26.
+--   All levels: HighlightFont GameFontHighlightSmall (white on hover), text shadow 1,-1, no pushed offset, the text
+--   nudged 1,-1 while the mouse is down. A row is "selected" when it or a row under it is (as the Auction House
+--   lights Weapons while One-Handed is picked). No expand buttons: clicking a row with rows under it opens or
+--   closes it.
+--   The art is drawn at twice its shown size and isn't sliced: in a list wider than the Auction House's (168) the
+--   bars stretch sideways.
 --
---   local TreeList = XpieUI:Lib("TreeList", 1)
+--   local TreeList = XpieUI:Lib("TreeList", 2)
 --   local tree = TreeList:Create(parent, {
 --     width = 274,
---     search = true,                         -- optional: a search box; filtering is built in (see below)
---     title = "Zones", titleRight = "9 / 31 visited",   -- optional: a line above the rows (SetTitle changes it)
---     onClick = function(node) end,           -- a row was clicked (headers also toggle open or closed)
---     onToggle = function(node, collapsed) end,          -- a header opened or closed by the player
+--     search = true,                         -- optional: a search box above the rows; filtering is built in
+--     title = "Zones", titleRight = "9 / 31",          -- optional: a line above the rows (SetTitle changes it)
+--     onClick = function(node) end,           -- a row was clicked (rows with children also open or close)
+--     onToggle = function(node, collapsed) end,          -- a row opened or closed by the player
 --     onEnter = function(row, node) end, onLeave = function(row, node) end,
 --   })
 --   tree:SetNodes({
 --     { id = "ek", text = "Eastern Kingdoms", right = "9 / 28", collapsed = false, children = {
---       { id = 37, text = "Elwynn Forest", right = "2 / 4", color = "white", icon = "atlas", children = { ... } },
+--       { id = 37, text = "Elwynn Forest", right = "2 / 4", icon = "atlas", children = { ... } },
 --     } },
 --   })
---     A node with a children table is a header (even an empty one); without, a leaf. Optional fields:
---     right (text at the right), color ("gold" (headers' default), "white" (leaves' default), "grey"),
---     icon (an atlas before the text), mark (leaves: a character in the icon's place, in the row's color, e.g. a
---     dash), iconColor ({ r, g, b }), collapsed, search (the text the search box
---     matches; default text; false: never matches, so hidden while searching), tooltip (a line on hover).
---     Other fields are kept: the callbacks get the node table.
---   tree:SetSelected(id)          the selected leaf or header (Professions_Recipe_Active on leaves)
+--     The level is the depth (1 to 3; deeper rows look like level 3). A node with a children table opens and
+--     closes (even an empty one). Optional fields: right (text at the right edge), color (nil: the level's own;
+--     "gold", "white" or "grey"), icon (an atlas at the right, before the right text), iconColor ({ r, g, b }),
+--     collapsed, search (the text the search box matches; default text; false: never matches, so hidden while
+--     searching), tooltip (a line on hover). Other fields are kept: the callbacks get the node table.
+--   tree:SetSelected(id)          the selected row (it and the rows above it show the select art)
 --   tree:ScrollToID(id)           scrolls a shown row into view
 --   tree:SetHighlighted(id)       lights a row as if hovered (another view pointing at it); nil clears
 --   tree:SetTitle(left, right)    the title line
 --   tree:GetSearchText()          "" when not searching
 --   tree.frame (the inset; place it), tree.searchBox, tree.scrollBox
 -- Searching: a node shows if its search text contains the typed text (case ignored), or a node under it does;
--- while searching every header is open. Clearing the search brings back each header's own collapsed state.
+-- while searching every row is open. Clearing the search brings back each row's own open or closed state.
 local TreeList = {}
 
-local HEADER_HEIGHT, LEAF_HEIGHT = 25, 20
-local INDENT = 10
-local COLORS = {
-	gold = NORMAL_FONT_COLOR or { r = 1, g = 0.82, b = 0 },
-	white = HIGHLIGHT_FONT_COLOR or { r = 1, g = 1, b = 1 },
-	grey = DISABLED_FONT_COLOR or { r = 0.5, g = 0.5, b = 0.5 },
+local ROW_HEIGHT = 21
+local LEFT_PAD = 3
+local ICON_SIZE = 14
+
+-- Per level: the button art, the select and highlight art with their places, the text's font and inset.
+local LEVELS = {
+	{ -- category
+		normal = "auctionhouse-nav-button", normalLeft = -2, normalRight = 2,
+		select = "auctionhouse-nav-button-select", highlight = "auctionhouse-nav-button-highlight",
+		selectLeft = 0, selectTop = 0, selectHeight = ROW_HEIGHT, highlightBlend = "BLEND",
+		font = "GameFontNormalSmall", textLeft = 8,
+	},
+	{ -- subCategory
+		normal = "auctionhouse-nav-button-secondary", normalLeft = 1, normalRight = 2,
+		select = "auctionhouse-nav-button-secondary-select", highlight = "auctionhouse-nav-button-secondary-highlight",
+		selectLeft = 10, selectTop = 0, selectHeight = ROW_HEIGHT, highlightBlend = "BLEND",
+		font = "GameFontHighlightSmall", textLeft = 18,
+	},
+	{ -- subSubCategory
+		lines = true,
+		select = "auctionhouse-ui-row-select", highlight = "auctionhouse-ui-row-highlight",
+		selectLeft = 16, selectTop = -2, selectHeight = 18, highlightBlend = "ADD",
+		font = "GameFontHighlightSmall", textLeft = 26,
+	},
 }
-local function RGB(color)
-	if color.GetRGB then
-		return color:GetRGB()
-	end
-	return color.r, color.g, color.b
-end
+local COLOR_FONTS = { gold = "GameFontNormalSmall", white = "GameFontHighlightSmall", grey = "GameFontDisableSmall" }
 
 local TreeMixin = {}
 
@@ -80,8 +101,7 @@ local function Filter(nodes, text)
 		local selfMatch = Matches(node, text)
 		local children = node.children and (selfMatch and node.children or Filter(node.children, text)) or nil
 		if selfMatch or (children and #children > 0) then
-			local copy = setmetatable({ children = children, source = node }, { __index = node })
-			out[#out + 1] = copy
+			out[#out + 1] = setmetatable({ children = children, source = node }, { __index = node })
 		end
 	end
 	return out
@@ -91,20 +111,20 @@ local function Source(node)
 	return rawget(node, "source") or node
 end
 
-local function SetRowColor(row, label, node, hovered)
-	local color = hovered and COLORS.white or COLORS[node.color or (node.children and "gold" or "white")] or COLORS.white
-	label:SetTextColor(RGB(color))
-end
-
-local function InitIcon(row, node)
-	if node.icon then
-		row.Icon:SetAtlas(node.icon)
-		row.Icon:SetVertexColor(node.iconColor and node.iconColor[1] or 1, node.iconColor and node.iconColor[2] or 1,
-			node.iconColor and node.iconColor[3] or 1)
-		row.Icon:Show()
-	else
-		row.Icon:Hide()
+-- Whether the selected id is this node or under it.
+local function HoldsSelection(node, id)
+	if id == nil then
+		return false
 	end
+	if node.id == id then
+		return true
+	end
+	for _, child in ipairs(node.children or {}) do
+		if HoldsSelection(child, id) then
+			return true
+		end
+	end
+	return false
 end
 
 local function ShowTooltip(row, node)
@@ -116,148 +136,139 @@ local function ShowTooltip(row, node)
 	end
 end
 
--- A header row: the game's list header, with a count before the collapse button and an optional icon.
-local function InitHeader(tree, row, treeNode)
-	local node = treeNode:GetData()
-	if not row.xuiHeader then
-		row.xuiHeader = true
-		-- ListHeaderCodeTemplate's part, in code: the rows come from one template's pool.
-		Mixin(row, ListHeaderMixin)
-		for _, script in ipairs({ "OnClick", "OnEnter", "OnLeave", "OnMouseDown", "OnMouseUp" }) do
-			row:SetScript(script, row[script])
+-- A row's frame: the art of every level, set up for one in InitRow.
+local function BuildRow(tree, row)
+	row.xuiRow = true
+	row:SetHeight(ROW_HEIGHT)
+	row:SetPushedTextOffset(0, 0)
+	row.Lines = row:CreateTexture(nil, "BACKGROUND")
+	row.Lines:SetAtlas("auctionhouse-nav-button-tertiary-filterline", true)
+	row.Lines:SetPoint("LEFT", 18, 3)
+	row.NormalTexture = row:CreateTexture(nil, "BACKGROUND")
+	row.HighlightTexture = row:CreateTexture(nil, "BORDER")
+	row.HighlightTexture:Hide()
+	row.SelectedTexture = row:CreateTexture(nil, "ARTWORK")
+	row.SelectedTexture:SetBlendMode("ADD")
+	row.Text = row:CreateFontString(nil, "OVERLAY")
+	row.Text:SetJustifyH("LEFT")
+	row.Text:SetWordWrap(false)
+	row.Text:SetShadowOffset(1, -1)
+	row.Text:SetShadowColor(0, 0, 0)
+	row:SetFontString(row.Text)
+	row.Right = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	row.Right:SetPoint("RIGHT", -6, 0)
+	row.Icon = row:CreateTexture(nil, "OVERLAY")
+	row.Icon:SetSize(ICON_SIZE, ICON_SIZE)
+	row:SetScript("OnEnter", function(self)
+		self.HighlightTexture:Show()
+		if tree.opts.onEnter then tree.opts.onEnter(self, self.node) end
+		ShowTooltip(self, self.node)
+	end)
+	row:SetScript("OnLeave", function(self)
+		self.HighlightTexture:SetShown(tree.highlighted ~= nil and tree.highlighted == self.node.id)
+		GameTooltip:Hide()
+		if tree.opts.onLeave then tree.opts.onLeave(self, self.node) end
+	end)
+	row:SetScript("OnMouseDown", function(self)
+		if self.Text.AdjustPointsOffset then self.Text:AdjustPointsOffset(1, -1) end
+	end)
+	row:SetScript("OnMouseUp", function(self)
+		if self.Text.AdjustPointsOffset then self.Text:AdjustPointsOffset(-1, 1) end
+	end)
+	row:SetScript("OnClick", function(self)
+		-- The node first: opening or closing redraws the list, and this frame may then show another row.
+		local node = self.node
+		if node.children then
+			tree:Toggle(node)
 		end
-		row:OnLoad()
-		row.Count = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		row.Count:SetPoint("RIGHT", row.CollapseButton, "LEFT", -2, 0)
-		row.Icon = row:CreateTexture(nil, "OVERLAY")
-		row.Icon:SetSize(14, 14)
-		row:HookScript("OnEnter", function(self)
-			SetRowColor(self, self.ButtonText, self.node, true)
-			if tree.opts.onEnter then tree.opts.onEnter(self, self.node) end
-			ShowTooltip(self, self.node)
-		end)
-		row:HookScript("OnLeave", function(self)
-			SetRowColor(self, self.ButtonText, self.node, tree.highlighted == self.node.id)
-			GameTooltip:Hide()
-			if tree.opts.onLeave then tree.opts.onLeave(self, self.node) end
-		end)
-	end
-	row.node, row.treeNode = Source(node), treeNode
-	row:SetHeight(HEADER_HEIGHT - 5)
-	row.Count:SetText(node.right or "")
-	row.ButtonText:ClearAllPoints()
-	if node.icon then
-		row.Icon:ClearAllPoints()
-		row.Icon:SetPoint("LEFT", 8, 0)
-		row.ButtonText:SetPoint("LEFT", row.Icon, "RIGHT", 3, 0)
-	else
-		row.ButtonText:SetPoint("LEFT", 8, 0)
-	end
-	row.ButtonText:SetPoint("RIGHT", row.Count, "LEFT", -4, 0)
-	InitIcon(row, node)
-	row:SetHeaderText(node.text)
-	-- The mixin's colors: its own, so its hover handling agrees with ours.
-	local base = COLORS[node.color or "gold"] or COLORS.gold
-	row:SetTitleColor(false, base)
-	row:SetTitleColor(true, COLORS.white)
-	SetRowColor(row, row.ButtonText, node, tree.highlighted == row.node.id)
-	row:UpdateCollapsedState(treeNode:IsCollapsed())
-	row:SetClickHandler(function(self)
-		tree:Toggle(self.treeNode)
-		if tree.opts.onClick then tree.opts.onClick(self.node) end
+		if tree.opts.onClick then tree.opts.onClick(node) end
 	end)
 end
 
--- A leaf row: the recipe row's label, hover and selected art, with an optional icon before the text.
-local function InitLeaf(tree, row, treeNode)
-	local node = treeNode:GetData()
-	if not row.xuiLeaf then
-		row.xuiLeaf = true
-		row:SetHeight(LEAF_HEIGHT)
-		row.Selected = row:CreateTexture(nil, "OVERLAY", nil, 2)
-		row.Selected:SetAtlas("Professions_Recipe_Active", true)
-		row.Selected:SetPoint("CENTER", 0, -1)
-		row.Hover = row:CreateTexture(nil, "HIGHLIGHT")
-		row.Hover:SetAtlas("Professions_Recipe_Hover", true)
-		row.Hover:SetPoint("CENTER", 0, -1)
-		row.Hover:SetAlpha(0.5)
-		row.Lit = row:CreateTexture(nil, "OVERLAY", nil, 1)
-		row.Lit:SetAtlas("Professions_Recipe_Hover", true)
-		row.Lit:SetPoint("CENTER", 0, -1)
-		row.Lit:SetAlpha(0.5)
-		row.Icon = row:CreateTexture(nil, "ARTWORK")
-		row.Icon:SetSize(14, 14)
-		row.Icon:SetPoint("LEFT", 9, 0)
-		row.Mark = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight_NoShadow")
-		row.Mark:SetPoint("CENTER", row.Icon, "CENTER")
-		row.Label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight_NoShadow")
-		row.Label:SetHeight(12)
-		row.Label:SetJustifyH("LEFT")
-		row.Label:SetPoint("LEFT", 25, 0)
-		row.Right = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight_NoShadow")
-		row.Right:SetPoint("RIGHT", -6, 0)
-		row.Label:SetPoint("RIGHT", row.Right, "LEFT", -4, 0)
-		row:SetScript("OnEnter", function(self)
-			SetRowColor(self, self.Label, self.node, true)
-			if tree.opts.onEnter then tree.opts.onEnter(self, self.node) end
-			ShowTooltip(self, self.node)
-		end)
-		row:SetScript("OnLeave", function(self)
-			SetRowColor(self, self.Label, self.node, false)
-			GameTooltip:Hide()
-			if tree.opts.onLeave then tree.opts.onLeave(self, self.node) end
-		end)
-		row:SetScript("OnClick", function(self)
-			if PlaySound and SOUNDKIT and SOUNDKIT.UI_90_BLACKSMITHING_TREEITEMCLICK then
-				PlaySound(SOUNDKIT.UI_90_BLACKSMITHING_TREEITEMCLICK)
-			end
-			if tree.opts.onClick then tree.opts.onClick(self.node) end
-		end)
+local function InitRow(tree, row, element)
+	if not row.xuiRow then
+		BuildRow(tree, row)
 	end
-	row.node, row.treeNode = Source(node), treeNode
-	row.Label:SetText(node.text)
+	local node, level = element.node, LEVELS[math.min(element.depth, #LEVELS)]
+	row.node, row.element = Source(node), element
+
+	row.NormalTexture:ClearAllPoints()
+	if level.normal then
+		row.NormalTexture:SetAtlas(level.normal, false)
+		row.NormalTexture:SetPoint("TOPLEFT", level.normalLeft, 0)
+		row.NormalTexture:SetPoint("TOPRIGHT", level.normalRight, 0)
+		row.NormalTexture:SetHeight(32)
+		row.NormalTexture:Show()
+	else
+		row.NormalTexture:Hide()
+	end
+	row.Lines:SetShown(level.lines == true)
+	for _, tex in ipairs({ row.SelectedTexture, row.HighlightTexture }) do
+		tex:SetAtlas(tex == row.SelectedTexture and level.select or level.highlight, false)
+		tex:ClearAllPoints()
+		tex:SetPoint("TOPLEFT", level.selectLeft, level.selectTop)
+		tex:SetPoint("TOPRIGHT", 0, level.selectTop)
+		tex:SetHeight(level.selectHeight)
+	end
+	row.HighlightTexture:SetBlendMode(level.highlightBlend)
+
+	row:SetNormalFontObject(COLOR_FONTS[node.color] or level.font)
+	row:SetHighlightFontObject("GameFontHighlightSmall")
+	row:SetText(node.text or "")
+
+	-- The right side: the count at the edge, the icon before it.
 	row.Right:SetText(node.right or "")
-	InitIcon(row, node)
-	SetRowColor(row, row.Label, node, false)
-	row.Mark:SetText(node.mark or "")
-	row.Mark:SetTextColor(RGB(COLORS[node.color or "white"] or COLORS.white))
-	local selected = tree.selected ~= nil and tree.selected == row.node.id
-	row.Selected:SetShown(selected)
-	row.Lit:SetShown(not selected and tree.highlighted ~= nil and tree.highlighted == row.node.id)
+	row.Icon:ClearAllPoints()
+	if node.icon then
+		row.Icon:SetAtlas(node.icon)
+		local c = node.iconColor
+		row.Icon:SetVertexColor(c and c[1] or 1, c and c[2] or 1, c and c[3] or 1)
+		if node.right and node.right ~= "" then
+			row.Icon:SetPoint("RIGHT", row.Right, "LEFT", -3, 0)
+		else
+			row.Icon:SetPoint("RIGHT", -6, 0)
+		end
+		row.Icon:Show()
+	else
+		row.Icon:Hide()
+	end
+	row.Text:ClearAllPoints()
+	row.Text:SetPoint("LEFT", level.textLeft, 0)
+	row.Text:SetPoint("RIGHT", node.icon and row.Icon or row.Right, "LEFT", -4, 0)
+
+	row.SelectedTexture:SetShown(HoldsSelection(row.node, tree.selected))
+	row.HighlightTexture:SetShown(tree.highlighted ~= nil and tree.highlighted == row.node.id)
 end
 
-function TreeMixin:Toggle(treeNode)
-	treeNode:ToggleCollapsed()
-	local collapsed = treeNode:IsCollapsed()
-	if self:GetSearchText() == "" then
-		local node = Source(treeNode:GetData())
-		node.collapsed = collapsed
-		if self.opts.onToggle then self.opts.onToggle(node, collapsed) end
+function TreeMixin:Toggle(node)
+	node = Source(node)
+	if self:GetSearchText() ~= "" then
+		return -- everything is open while searching
 	end
+	node.collapsed = not node.collapsed
+	if self.opts.onToggle then self.opts.onToggle(node, node.collapsed) end
 	self:Refresh()
 end
 
--- Builds the data provider from the nodes, filtered by the search.
+-- The rows that show, in order: { node, depth, id }, filtered by the search; closed rows hide what's under them.
 function TreeMixin:Refresh()
 	local text = self:GetSearchText()
-	local provider = CreateTreeDataProvider()
-	self.treeNodes = {}
-	local function Add(parent, nodes)
+	local rows = {}
+	self.elements = {}
+	local function Add(nodes, depth)
 		for _, node in ipairs(nodes) do
-			local treeNode = parent:Insert(node)
-			self.treeNodes[Source(node).id or node] = treeNode
-			if node.children then
-				Add(treeNode, node.children)
-				-- Searching opens everything; otherwise each header keeps its own state.
-				if text == "" and node.collapsed then
-					treeNode:SetCollapsed(true)
-				end
+			local element = { node = node, depth = depth, id = Source(node).id }
+			rows[#rows + 1] = element
+			if element.id ~= nil then
+				self.elements[element.id] = element
+			end
+			if node.children and (text ~= "" or not node.collapsed) then
+				Add(node.children, depth + 1)
 			end
 		end
 	end
-	Add(provider:GetRootNode(), Filter(self.nodes or {}, text))
-	self.provider = provider
-	self.view:SetDataProvider(provider, ScrollBoxConstants.RetainScrollPosition)
+	Add(Filter(self.nodes or {}, text), 1)
+	self.view:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
 end
 
 function TreeMixin:SetNodes(nodes)
@@ -279,10 +290,10 @@ function TreeMixin:SetHighlighted(id)
 end
 
 function TreeMixin:ScrollToID(id)
-	local treeNode = self.treeNodes and self.treeNodes[id]
-	if treeNode and self.scrollBox.ScrollToElementData then
+	local element = self.elements and self.elements[id]
+	if element and self.scrollBox.ScrollToElementData then
 		-- (elementData, alignment, offset, noInterpolation): ScrollBoxListMixin, 12.1.7.
-		self.scrollBox:ScrollToElementData(treeNode, ScrollBoxConstants.AlignCenter, 0, ScrollBoxConstants.NoScrollInterpolation)
+		self.scrollBox:ScrollToElementData(element, ScrollBoxConstants.AlignCenter, 0, ScrollBoxConstants.NoScrollInterpolation)
 	end
 end
 
@@ -303,12 +314,9 @@ function TreeList:Create(parent, opts)
 	local tree = setmetatable({ opts = opts }, { __index = TreeMixin })
 	local frame = CreateFrame("Frame", nil, parent, "InsetFrameTemplate")
 	frame:SetWidth(opts.width or 274)
-	local background = frame:CreateTexture(nil, "BACKGROUND", nil, -1)
-	background:SetAtlas("Professions-background-summarylist")
-	background:SetAllPoints()
 	tree.frame = frame
 
-	local top = -8
+	local top = -6
 	if opts.search then
 		local searchBox = CreateFrame("EditBox", nil, frame, "SearchBoxTemplate")
 		searchBox:SetHeight(20)
@@ -337,23 +345,21 @@ function TreeList:Create(parent, opts)
 	end
 
 	local box = CreateFrame("Frame", nil, frame, "WowScrollBoxList")
-	box:SetPoint("TOPLEFT", 8, top)
-	box:SetPoint("BOTTOMRIGHT", -20, 5)
+	box:SetPoint("TOPLEFT", 3, top)
+	box:SetPoint("BOTTOMRIGHT", -25, 2)
 	local bar = CreateFrame("EventFrame", nil, frame, "MinimalScrollBar")
-	bar:SetPoint("TOPLEFT", box, "TOPRIGHT", 0, 0)
-	bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", 0, 0)
+	bar:SetPoint("TOPLEFT", box, "TOPRIGHT", 6, 0)
+	bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", 6, 4)
 	bar:SetHideIfUnscrollable(true)
-	local view = CreateScrollBoxListTreeListView(INDENT, 5, 5, 0, 5, 1)
-	view:SetElementFactory(function(factory, treeNode)
-		if treeNode:GetData().children then
-			factory("ListHeaderVisualTemplate", function(row, n) InitHeader(tree, row, n) end)
-		else
-			factory("Button", function(row, n) InitLeaf(tree, row, n) end)
-		end
-	end)
-	view:SetElementExtentCalculator(function(_, treeNode)
-		return treeNode:GetData().children and HEADER_HEIGHT or LEAF_HEIGHT
-	end)
+	-- The categories background, under the rows (from the inset's corner to the scroll box's right edge).
+	local background = frame:CreateTexture(nil, "BACKGROUND", nil, -1)
+	background:SetAtlas("auctionhouse-background-categories")
+	background:SetPoint("TOPLEFT", 3, -3)
+	background:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, 0)
+	local view = CreateScrollBoxListLinearView()
+	view:SetElementInitializer("Button", function(row, element) InitRow(tree, row, element) end)
+	view:SetElementExtent(ROW_HEIGHT)
+	view:SetPadding(0, 0, LEFT_PAD, 0, 0)
 	ScrollUtil.InitScrollBoxListWithScrollBar(box, bar, view)
 	tree.scrollBox, tree.view = box, view
 	-- Lists filled while their window was still zero-sized (its first show) pile their rows up: redraw once
@@ -372,4 +378,4 @@ function TreeList:Create(parent, opts)
 	return tree
 end
 
-XpieUI:RegisterLib("TreeList", 1, TreeList)
+XpieUI:RegisterLib("TreeList", 2, TreeList)
