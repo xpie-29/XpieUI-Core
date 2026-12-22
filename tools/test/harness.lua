@@ -139,6 +139,15 @@ local function NewFrame(_, name, parent, template)
 		function f:Update(info) H.rankBarInfo = info end
 		f.ExpansionDropdownButton = NewFrame()
 	end
+	-- A scroll box list: ScrollToElementData(elementData, alignment, offset, noInterpolation) as in 12.1.7, whose offset
+	-- must be a number (the game does arithmetic on it). f.scrolledTo is the last element data scrolled to.
+	if template == "WowScrollBoxList" then
+		function f:ScrollToElementData(data, alignment, offset, noInterpolation)
+			assert(offset == nil or type(offset) == "number",
+				"ScrollBox.lua:850: attempt to perform arithmetic on local 'offset' (a " .. type(offset) .. " value)")
+			self.scrolledTo = data
+		end
+	end
 	-- The game's list header (ListHeaderVisualTemplate, ListTemplates.xml): its title and collapse button.
 	-- f.titleColors[hovered] and f.collapsedShown are what it shows.
 	if template == "ListHeaderVisualTemplate" then
@@ -444,7 +453,9 @@ function H.MakeProfessionsFrame()
 	return pf
 end
 _G.CreateDataProvider = function(t) return { rows = t } end
-_G.ScrollBoxConstants = { RetainScrollPosition = true }
+-- The game's values (ScrollBox.lua, 12.1.7).
+_G.ScrollBoxConstants = { UpdateQueued = false, UpdateImmediately = true, NoScrollInterpolation = true,
+	RetainScrollPosition = true, DiscardScrollPosition = false, AlignBegin = 0, AlignCenter = 0.5, AlignEnd = 1, AlignNearest = -1 }
 _G.C_Texture = { GetAtlasInfo = function() return nil end }
 _G.ButtonFrameTemplate_HideButtonBar = noop
 -- Fonts: font objects keep their file, size and flags. H.fonts[name] records the last SetFont size of
