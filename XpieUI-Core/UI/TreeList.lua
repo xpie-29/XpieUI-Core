@@ -29,7 +29,8 @@
 --   })
 --     A node with a children table is a header (even an empty one); without, a leaf. Optional fields:
 --     right (text at the right), color ("gold" (headers' default), "white" (leaves' default), "grey"),
---     icon (an atlas before the text), iconColor ({ r, g, b }), collapsed, search (the text the search box
+--     icon (an atlas before the text), mark (leaves: a character in the icon's place, in the row's color, e.g. a
+--     dash), iconColor ({ r, g, b }), collapsed, search (the text the search box
 --     matches; default text; false: never matches, so hidden while searching), tooltip (a line on hover).
 --     Other fields are kept: the callbacks get the node table.
 --   tree:SetSelected(id)          the selected leaf or header (Professions_Recipe_Active on leaves)
@@ -187,6 +188,8 @@ local function InitLeaf(tree, row, treeNode)
 		row.Icon = row:CreateTexture(nil, "ARTWORK")
 		row.Icon:SetSize(14, 14)
 		row.Icon:SetPoint("LEFT", 9, 0)
+		row.Mark = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight_NoShadow")
+		row.Mark:SetPoint("CENTER", row.Icon, "CENTER")
 		row.Label = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight_NoShadow")
 		row.Label:SetHeight(12)
 		row.Label:SetJustifyH("LEFT")
@@ -216,6 +219,8 @@ local function InitLeaf(tree, row, treeNode)
 	row.Right:SetText(node.right or "")
 	InitIcon(row, node)
 	SetRowColor(row, row.Label, node, false)
+	row.Mark:SetText(node.mark or "")
+	row.Mark:SetTextColor(RGB(COLORS[node.color or "white"] or COLORS.white))
 	local selected = tree.selected ~= nil and tree.selected == row.node.id
 	row.Selected:SetShown(selected)
 	row.Lit:SetShown(not selected and tree.highlighted ~= nil and tree.highlighted == row.node.id)

@@ -475,7 +475,7 @@ do
 		{ id = "ek", text = "Eastern Kingdoms", right = "1 / 2", children = {
 			{ id = 37, text = "Elwynn Forest", right = "1 / 2", color = "white", icon = "arrow", children = {
 				{ id = "a18", text = "Crystal Lake", icon = "check" },
-				{ id = "x2", text = "not found yet", color = "grey", search = false },
+				{ id = "x2", text = "not found yet", color = "grey", mark = "-", search = false },
 			} },
 			{ id = 48, text = "Loch Modan", color = "grey", collapsed = true, tooltip = "Visit it.", children = {
 				{ id = "a146", text = "Loch Modan Lake" },
@@ -501,6 +501,8 @@ do
 		"header: title, count, gold turning white on hover")
 	check(loch.frame.collapsedShown == true and elwynn.frame.collapsedShown == false, "the collapse button's plus or minus")
 	check(lake.frame.Label.text == "Crystal Lake" and H.treeRows[4].frame.Label.color[1] == 0.5, "leaf text; grey leaves")
+	check(H.treeRows[4].frame.Mark.text == "-" and H.treeRows[4].frame.Mark.color[1] == 0.5 and lake.frame.Mark.text == "",
+		"a leaf's mark in the icon's place, in its color")
 	-- Opening a header: its rows show, and the caller hears it (to remember it).
 	loch.frame.scripts.OnClick(loch.frame, "LeftButton")
 	check(Rows():find("Loch Modan,Loch Modan Lake,Kalimdor", 1, true) and toggled[1] == "48=false" and clicked[1] == 48,
