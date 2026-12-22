@@ -184,7 +184,9 @@ local function InitCell(grid, cell, data)
 		cell.Highlight:SetTexture("Interface\\Buttons\\ButtonHilight-Square")
 		cell.Highlight:SetBlendMode("ADD")
 		cell.Highlight:SetAllPoints(cell.Icon)
-		cell.Selected = cell:CreateTexture(nil, "OVERLAY", nil, 2)
+		-- Under the border (just above the icon): the icon is larger than the border's window, so above it the
+		-- glow's square painted over the border's uneven rim (Jeremy). The border frames it instead.
+		cell.Selected = cell:CreateTexture(nil, "ARTWORK", nil, 1)
 		cell.Selected:SetTexture("Interface\\Buttons\\CheckButtonHilight")
 		cell.Selected:SetBlendMode("ADD")
 		cell.Selected:SetAllPoints(cell.Icon)

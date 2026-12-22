@@ -116,8 +116,9 @@ local function NewFrame(_, name, parent, template)
 	end
 	-- Textures answer any call except text ones, so a texture used as a font string errors like in game.
 	-- tex.atlas, tex.shown (nil until shown or hidden) and tex.blend are what it was last given.
-	function f:CreateTexture()
-		local tex = { isTexture = true }
+	-- tex.layer, tex.sublevel: the draw layer and sublevel it was created in.
+	function f:CreateTexture(_, layer, _, sublevel)
+		local tex = { isTexture = true, layer = layer, sublevel = sublevel or 0 }
 		function tex:SetAtlas(atlas) self.atlas = atlas end
 		function tex:Show() self.shown = true end
 		function tex:Hide() self.shown = false end
