@@ -230,6 +230,13 @@ function MapView:Create(parent, opts)
 	container:SetAllPoints()
 	frame.ScrollContainer = container
 	container.CreateZoomLevels = CreateZoomLevels
+	-- The canvas turns its BorderFrame's mouse on while the map is locked (MapCanvasMixin:EvaluateLockReasons, run by
+	-- OnLoad) and errors without one. BattlefieldMapFrame's comes from its XML; ours has no art, only that job.
+	local border = CreateFrame("Frame", nil, frame)
+	border:SetAllPoints()
+	border:SetFrameLevel(frame:GetFrameLevel() + 2000)
+	border:EnableMouse(false)
+	frame.BorderFrame = border
 	frame:OnLoad()
 	for _, script in ipairs({ "OnUpdate", "OnShow", "OnEvent", "OnHide" }) do
 		frame:SetScript(script, frame[script])
