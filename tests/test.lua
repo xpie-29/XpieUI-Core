@@ -485,6 +485,8 @@ do
 			{ id = 1, text = "Durotar", children = {} },
 		} },
 	}
+	H.atlasInfo["auctionhouse-nav-button"] = { width = 272, height = 64, rawSize = { x = 272, y = 64 }, file = 3046538,
+		leftTexCoord = 651 / 1024, rightTexCoord = 923 / 1024, topTexCoord = 147 / 1024, bottomTexCoord = 211 / 1024 }
 	tree:SetNodes(nodes)
 	local function Rows()
 		local out = {}
@@ -503,6 +505,20 @@ do
 	check(ek.NormalTexture.atlas == "auctionhouse-nav-button" and ek.SelectedTexture.atlas == "auctionhouse-nav-button-select"
 		and ek.HighlightTexture.atlas == "auctionhouse-nav-button-highlight" and ek.normalFont == "GameFontNormalSmall"
 		and ek.Lines.shown == false and ek.Text.text == "Eastern Kingdoms", "level 1: the category button, gold")
+	-- Three pieces: the bar's ends from the art at their own size, only the middle stretched (the game's numbers for
+	-- auctionhouse-nav-button, 12.1.7). An atlas the game gives no info for stretches whole.
+	local nav = ek.NormalTexture
+	local function Near(a, b) return math.abs(a - b) < 1e-9 end
+	check(nav.Left.file == 3046538 and Near(nav.Left.texCoord[1], 651 / 1024) and Near(nav.Left.texCoord[2], 667 / 1024)
+		and Near(nav.Middle.texCoord[1], 667 / 1024) and Near(nav.Middle.texCoord[2], 907 / 1024)
+		and Near(nav.Right.texCoord[1], 907 / 1024) and Near(nav.Right.texCoord[2], 923 / 1024)
+		and Near(nav.Left.texCoord[3], 147 / 1024) and nav.Left.width == 8 and nav.Left.height == 32 and nav.Right.width == 8,
+		"level 1 bar: 16 art pixels at each end, shown 8 wide (the art is twice its size); the middle stretches")
+	check(nav.Left.shown and nav.Middle.shown and nav.Right.shown, "all three pieces show")
+	local plain = elwynn.NormalTexture
+	check(plain.Middle.atlas == "auctionhouse-nav-button-secondary" and plain.Left.shown == false and plain.Right.shown == false
+		and plain.Middle.shown, "no atlas info: the whole bar stretches in the middle piece")
+	check(ek.HighlightTexture.Left.shown == false and ek.HighlightTexture.Middle.shown == false, "a hidden piece hides all three")
 	check(elwynn.NormalTexture.atlas == "auctionhouse-nav-button-secondary"
 		and elwynn.SelectedTexture.atlas == "auctionhouse-nav-button-secondary-select" and elwynn.normalFont == "GameFontNormalSmall"
 		and loch.normalFont == "GameFontDisableSmall", "level 2: the secondary button; a node's color picks its font")

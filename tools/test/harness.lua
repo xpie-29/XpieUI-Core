@@ -124,6 +124,9 @@ local function NewFrame(_, name, parent, template)
 		function tex:SetShown(v) self.shown = v and true or false end
 		function tex:IsShown() return self.shown ~= false end
 		function tex:SetBlendMode(mode) self.blend = mode end
+		function tex:SetTexture(file) self.file = file; self.atlas = nil end
+		function tex:SetTexCoord(l, r, t, b) self.texCoord = { l, r, t, b } end
+		function tex:SetSize(w, h) self.width, self.height = w, h end
 		return setmetatable(tex, { __index = function(_, k)
 			if k == "SetText" or k == "SetFontObject" then return nil end
 			return noop
@@ -472,7 +475,9 @@ _G.CreateDataProvider = function(t) return { rows = t } end
 -- The game's values (ScrollBox.lua, 12.1.7).
 _G.ScrollBoxConstants = { UpdateQueued = false, UpdateImmediately = true, NoScrollInterpolation = true,
 	RetainScrollPosition = true, DiscardScrollPosition = false, AlignBegin = 0, AlignCenter = 0.5, AlignEnd = 1, AlignNearest = -1 }
-_G.C_Texture = { GetAtlasInfo = function() return nil end }
+-- H.atlasInfo[name]: what GetAtlasInfo returns for an atlas (nil for any other, as when the art is unknown).
+H.atlasInfo = {}
+_G.C_Texture = { GetAtlasInfo = function(name) return H.atlasInfo[name] end }
 _G.ButtonFrameTemplate_HideButtonBar = noop
 -- Fonts: font objects keep their file, size and flags. H.fonts[name] records the last SetFont size of
 -- a named font object.
