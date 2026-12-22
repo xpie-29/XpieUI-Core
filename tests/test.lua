@@ -461,7 +461,7 @@ check(plainList.searchBox == nil and plainList.filter == nil, "no search or filt
 
 -- TreeList -----------------------------------------------------------------------------------------------
 do
-	local TreeList = XpieUI:Lib("TreeList", 1)
+	local TreeList = XpieUI:Lib("TreeList", 2)
 	local clicked, toggled, entered = {}, {}, {}
 	local tree = TreeList:Create(CreateFrame("Frame"), {
 		search = true, title = "Zones", titleRight = "1 / 3 visited",
@@ -473,11 +473,11 @@ do
 		and tree.titleRight.text == "1 / 3 visited", "tree: inset, search box, title line")
 	local nodes = {
 		{ id = "ek", text = "Eastern Kingdoms", right = "1 / 2", children = {
-			{ id = 37, text = "Elwynn Forest", right = "1 / 2", color = "white", icon = "arrow", children = {
+			{ id = 37, text = "Elwynn Forest", right = "1 / 2", color = "gold", icon = "here", children = {
 				{ id = "a18", text = "Crystal Lake", icon = "check" },
-				{ id = "x2", text = "not found yet", color = "grey", mark = "-", search = false },
+				{ id = "x2", text = "not found yet", color = "grey", search = false },
 			} },
-			{ id = 48, text = "Loch Modan", color = "grey", collapsed = true, tooltip = "Visit it.", children = {
+			{ id = 48, text = "Loch Modan", color = "grey", collapsed = true, icon = "lock", tooltip = "Visit it.", children = {
 				{ id = "a146", text = "Loch Modan Lake" },
 			} },
 		} },
@@ -488,46 +488,64 @@ do
 	tree:SetNodes(nodes)
 	local function Rows()
 		local out = {}
-		for _, row in ipairs(H.treeRows) do out[#out + 1] = row.data.text end
+		for _, row in ipairs(H.listRows) do out[#out + 1] = row.data.node.text end
 		return table.concat(out, ",")
 	end
+	local function Row(id)
+		for _, row in ipairs(H.listRows) do if row.data.id == id then return row.frame, row end end
+	end
 	check(Rows() == "Eastern Kingdoms,Elwynn Forest,Crystal Lake,not found yet,Loch Modan,Kalimdor",
-		"collapsed headers hide their rows: " .. Rows())
-	local ek, elwynn, lake, loch = H.treeRows[1], H.treeRows[2], H.treeRows[3], H.treeRows[5]
-	check(ek.frame.template == "ListHeaderVisualTemplate" and ek.extent == 25 and lake.extent == 20 and lake.depth == 3,
-		"headers are the game's list header, 25 tall; leaves 20, nested")
-	check(ek.frame.ButtonText.text == "Eastern Kingdoms" and ek.frame.Count.text == "1 / 2"
-		and ek.frame.titleColors[false] == NORMAL_FONT_COLOR and ek.frame.titleColors[true] == HIGHLIGHT_FONT_COLOR,
-		"header: title, count, gold turning white on hover")
-	check(loch.frame.collapsedShown == true and elwynn.frame.collapsedShown == false, "the collapse button's plus or minus")
-	check(lake.frame.Label.text == "Crystal Lake" and H.treeRows[4].frame.Label.color[1] == 0.5, "leaf text; grey leaves")
-	check(H.treeRows[4].frame.Mark.text == "-" and H.treeRows[4].frame.Mark.color[1] == 0.5 and lake.frame.Mark.text == "",
-		"a leaf's mark in the icon's place, in its color")
-	tree:ScrollToID(37)
-	check(tree.scrollBox.scrolledTo and tree.scrollBox.scrolledTo:GetData().id == 37, "ScrollToID scrolls to that row")
-	-- Opening a header: its rows show, and the caller hears it (to remember it).
-	loch.frame.scripts.OnClick(loch.frame, "LeftButton")
+		"closed rows hide what's under them: " .. Rows())
+	local ek, ekRow = Row("ek")
+	local elwynn, lake, missing, loch = Row(37), Row("a18"), Row("x2"), Row(48)
+	check(ekRow.extent == 21 and H.listRows[3].extent == 21, "every row 21 tall, as the Auction House's")
+	-- The Auction House's three levels.
+	check(ek.NormalTexture.atlas == "auctionhouse-nav-button" and ek.SelectedTexture.atlas == "auctionhouse-nav-button-select"
+		and ek.HighlightTexture.atlas == "auctionhouse-nav-button-highlight" and ek.normalFont == "GameFontNormalSmall"
+		and ek.Lines.shown == false and ek.Text.text == "Eastern Kingdoms", "level 1: the category button, gold")
+	check(elwynn.NormalTexture.atlas == "auctionhouse-nav-button-secondary"
+		and elwynn.SelectedTexture.atlas == "auctionhouse-nav-button-secondary-select" and elwynn.normalFont == "GameFontNormalSmall"
+		and loch.normalFont == "GameFontDisableSmall", "level 2: the secondary button; a node's color picks its font")
+	check(lake.NormalTexture.shown == false and lake.Lines.shown == true and lake.SelectedTexture.atlas == "auctionhouse-ui-row-select"
+		and lake.HighlightTexture.blend == "ADD" and lake.normalFont == "GameFontHighlightSmall", "level 3: the tree line and row art, white")
+	check(ek.highlightFont == "GameFontHighlightSmall" and missing.normalFont == "GameFontDisableSmall", "white on hover; grey rows")
+	check(ek.Right.text == "1 / 2" and elwynn.Icon.atlas == "here" and elwynn.Icon.shown and loch.Icon.atlas == "lock"
+		and lake.Icon.atlas == "check" and ek.Icon.shown == false, "counts and icons on the right")
+	-- Hover and tooltip.
+	loch.scripts.OnEnter(loch)
+	check(loch.HighlightTexture.shown and entered[1] == 48 and H.tooltip[2] == "Visit it.", "hover: its highlight, the caller, the tooltip")
+	loch.scripts.OnLeave(loch)
+	check(loch.HighlightTexture.shown == false, "and off again")
+	-- Opening a row: its rows show, and the caller hears it (to remember it).
+	loch.scripts.OnClick(loch)
 	check(Rows():find("Loch Modan,Loch Modan Lake,Kalimdor", 1, true) and toggled[1] == "48=false" and clicked[1] == 48,
-		"a header click opens it and tells the caller")
+		"a click opens it and tells the caller")
 	check(nodes[1].children[2].collapsed == false, "the node keeps its open state")
-	-- Selecting and highlighting leaves.
+	-- Selection: the row and the rows above it.
 	tree:SetSelected("a18")
-	check(H.treeRows[3].frame.Selected.shown ~= false and H.treeRows[3].data.id == "a18", "the selected leaf")
-	H.treeRows[3].frame.scripts.OnClick(H.treeRows[3].frame)
+	check(Row("a18").SelectedTexture.shown and Row(37).SelectedTexture.shown and Row("ek").SelectedTexture.shown
+		and Row(48).SelectedTexture.shown == false and Row("kal").SelectedTexture.shown == false,
+		"the selected row and its parents show the select art, as the Auction House does")
+	Row("a18").scripts.OnClick(Row("a18"))
 	check(clicked[2] == "a18", "a leaf click")
-	H.treeRows[3].frame.scripts.OnEnter(H.treeRows[3].frame)
-	check(entered[1] == "a18", "hover reaches the caller")
-	-- Search: matches and what's above them; headers open while searching; unsearchable rows hide.
+	tree:SetHighlighted("a18")
+	check(Row("a18").HighlightTexture.shown and not Row(37).HighlightTexture.shown, "SetHighlighted lights one row")
+	tree:SetHighlighted(nil)
+	tree:ScrollToID(37)
+	check(tree.scrollBox.scrolledTo and tree.scrollBox.scrolledTo.id == 37, "ScrollToID scrolls to that row")
+	-- Search: matches and what's above them; everything open while searching; unsearchable rows hide.
 	tree.searchBox.GetText = function() return "LAKE" end
 	tree.searchBox.hooks.OnTextChanged(tree.searchBox)
 	check(Rows() == "Eastern Kingdoms,Elwynn Forest,Crystal Lake,Loch Modan,Loch Modan Lake",
-		"search: matches and their headers: " .. Rows())
+		"search: matches and their parents: " .. Rows())
 	tree.searchBox.GetText = function() return "durotar" end
 	tree.searchBox.hooks.OnTextChanged(tree.searchBox)
-	check(Rows() == "Kalimdor,Durotar", "search opens a collapsed header: " .. Rows())
+	check(Rows() == "Kalimdor,Durotar", "search opens a closed row: " .. Rows())
+	Row("kal").scripts.OnClick(Row("kal"))
+	check(nodes[2].collapsed == true and Rows() == "Kalimdor,Durotar", "clicks don't close rows while searching")
 	tree.searchBox.GetText = function() return "" end
 	tree.searchBox.hooks.OnTextChanged(tree.searchBox)
-	check(Rows():find(",Kalimdor$") and not Rows():find("Durotar", 1, true), "clearing the search: headers as they were")
+	check(Rows():find(",Kalimdor$") and not Rows():find("Durotar", 1, true), "clearing the search: rows as they were")
 end
 
 -- MapView -------------------------------------------------------------------------------------------------
