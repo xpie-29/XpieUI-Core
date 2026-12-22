@@ -624,6 +624,14 @@ do
 	check(map.dim.shown and map.dimText.text == "Visit Elwynn Forest to unlock its fishing areas", "a dimmed map with its line")
 	map:SetDimmed(false)
 	check(not map.dim.shown, "and clear again")
+	check(map.coords == nil, "no coordinates panel when the game has no such template")
+	H.templateInfo.WorldMapCoordsPanelTemplate = { type = "Frame" }
+	local withCoords = MapView:Create(CreateFrame("Frame"))
+	check(withCoords.coords and withCoords.coords.template == "WorldMapCoordsPanelTemplate"
+		and withCoords.coords:GetParent() == withCoords.frame
+		and withCoords.coords.level > withCoords.frame:GetFrameLevel() + 2000
+		and withCoords.coords.level < withCoords.dim.level, "the world map's coordinates panel, on the canvas, under the dimming")
+	H.templateInfo.WorldMapCoordsPanelTemplate = nil
 end
 
 -- CollectionGrid: grid -----------------------------------------------------------------------------------
