@@ -3,6 +3,8 @@
 --                                zone (Dun Morogh); continents and above, or maps the game can't read,
 --                                give back the map itself
 --   Map.GetMapName(mapID)        the map's name (C_Map.GetMapInfo), or nil
+--   Map.GetContinentMapID(mapID) (v2) the continent a map sits on (Eastern Kingdoms, Kalimdor, The Maelstrom),
+--                                climbing parentMapID to Enum.UIMapType.Continent; nil above or outside one
 --   Map.GetZoneExpansion(mapID)  the expansion of the map's zone (0 Classic ... 11 Midnight), or nil.
 --                                Data/Zones.lua, built from the client tables (tools/build-data.lua)
 --   Map.ExpansionName(expansion) the game's own name (EXPANSION_NAME0 ...), or "Expansion n"
@@ -12,6 +14,7 @@ local _, ns = ...
 
 local Map = {}
 local ZONE_MAP_TYPE = Enum and Enum.UIMapType and Enum.UIMapType.Zone or 3
+local CONTINENT_MAP_TYPE = Enum and Enum.UIMapType and Enum.UIMapType.Continent or 2
 
 function Map.GetZoneMapID(mapID)
 	local id = mapID
@@ -26,6 +29,21 @@ function Map.GetZoneMapID(mapID)
 		id = info.parentMapID
 	end
 	return mapID
+end
+
+function Map.GetContinentMapID(mapID)
+	local id = mapID
+	for _ = 1, 10 do
+		local info = id and C_Map.GetMapInfo(id)
+		if not info or info.mapType < CONTINENT_MAP_TYPE then
+			return nil
+		end
+		if info.mapType == CONTINENT_MAP_TYPE then
+			return id
+		end
+		id = info.parentMapID
+	end
+	return nil
 end
 
 function Map.GetMapName(mapID)
@@ -44,4 +62,4 @@ function Map.ExpansionName(expansion)
 	return _G["EXPANSION_NAME" .. expansion] or ("Expansion %d"):format(expansion)
 end
 
-XpieUI:RegisterLib("Map", 1, Map)
+XpieUI:RegisterLib("Map", 2, Map) -- 2: GetContinentMapID
