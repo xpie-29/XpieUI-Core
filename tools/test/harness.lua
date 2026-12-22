@@ -492,7 +492,8 @@ local function Control(kind)
 		elseif kind == "slider" then
 			H.settings[variable].options = options
 		end
-		return { control = kind, variable = variable }
+		-- AddModifyPredicate: H.settings[variable].enabled() is false while the game would grey it out
+		return { control = kind, variable = variable, AddModifyPredicate = function(_, fn) H.settings[variable].enabled = fn end }
 	end
 end
 _G.Settings = {

@@ -16,13 +16,14 @@
 --   local header = AS:CreateHeader(parent, text)      -- 20 tall; header.Title, header.Right (right-aligned)
 --   local bar = AS:CreateBar(parent, height)          -- bar.Label (left), bar.Text (right)
 --   bar:SetProgress(value, max)
---   local row = AS:CreateRow(parent, height)          -- row.Icon, row.Name, row.Description, row.Date,
+--   local row = AS:CreateRow(parent, height)          -- height: 84 by default, the window's row (v2);
+--                                                     -- row.Icon, row.Name, row.Description, row.Date,
 --                                                     -- row.Shield, row.ShieldText, row.ShieldSubText,
 --                                                     -- row.Progress (a small Bar, hidden until used)
 --   row:SetEarned(earned)                             -- full color, or the not-earned look
---   row:SetShieldAtlas(atlas, width, height)          -- default: ui-achievement-shield-nopoints, 34 x 32;
---                                                     -- width and height set its shape: the shield fills
---                                                     -- the row's height (6 clear above and below) (v2)
+--   row:SetShieldAtlas(atlas, width, height)          -- default: ui-achievement-shield-nopoints, 60 x 56 (v2)
+--   Laid out as the window's row (AchievementTemplate, Blizzard_AchievementUI.xml 12.1.7, v2): the icon top left,
+--   the shield top right with the date under it, the name in the title band, the description under it.
 --   row.onEnter, row.onLeave = fn, fn                 -- called on hover (v2): the row shows the window's
 --                                                     -- hover border itself, so don't set its OnEnter/OnLeave
 --   row:SetProgress(value, max, text)                 -- the small bar under the description; nil hides it
@@ -187,13 +188,10 @@ local function SetEarned(row, earned)
 	end
 end
 
--- The shield fills the row's height, 6 clear above and below (Jeremy: not small and low in the corner).
-local SHIELD_PAD = 6
 local function SetShieldAtlas(row, atlas, width, height)
 	row.shieldAtlas = atlas
 	row.Shield:SetAtlas(atlas)
-	local h = row.rowHeight - 2 * SHIELD_PAD
-	row.Shield:SetSize(h * (width or 34) / (height or 32), h)
+	row.Shield:SetSize(width or 60, height or 56)
 end
 
 -- The achievement window's hover border (AchievementTemplate's Highlight, Blizzard_AchievementUI.xml 12.1.7): the
@@ -262,7 +260,7 @@ local function SetRowProgress(row, value, max, text)
 end
 
 function AS:CreateRow(parent, height)
-	height = height or 60
+	height = height or 84 -- ACHIEVEMENTBUTTON_COLLAPSEDHEIGHT
 	local row = CreateFrame("Button", nil, parent, "TooltipBorderBackdropTemplate")
 	row:SetHeight(height)
 	row.rowHeight = height
@@ -279,41 +277,52 @@ function AS:CreateRow(parent, height)
 	titleBar:SetAlpha(0.8)
 	row.TitleBar = titleBar
 
-	local iconSize = math.floor(height * 0.75)
-	local icon = row:CreateTexture(nil, "ARTWORK", nil, 1)
-	icon:SetSize(iconSize, iconSize)
-	icon:SetPoint("LEFT", 8, 0)
+	-- The icon: AchievementIconFrameTemplate's 60 square at 8, -9, a 50 icon in the 72 ring.
+	local iconHolder = CreateFrame("Frame", nil, row)
+	iconHolder:SetSize(60, 60)
+	iconHolder:SetPoint("TOPLEFT", 8, -9)
+	local icon = iconHolder:CreateTexture(nil, "ARTWORK", nil, 1)
+	icon:SetSize(50, 50)
+	icon:SetPoint("CENTER", 0, 3)
 	row.Icon = icon
-	local iconFrame = row:CreateTexture(nil, "OVERLAY")
+	local iconFrame = iconHolder:CreateTexture(nil, "OVERLAY")
 	iconFrame:SetAtlas("ui-achievement-iconframe")
-	iconFrame:SetPoint("CENTER", icon, "CENTER", -1, 2)
-	iconFrame:SetSize(iconSize * 74 / 52, iconSize * 74 / 52) -- the frame's ring is 74 around a 52 icon
+	iconFrame:SetSize(72, 72)
+	iconFrame:SetPoint("CENTER", -1, 2)
 	row.IconFrame = iconFrame
 
-	local shield = row:CreateTexture(nil, "ARTWORK", nil, 1)
-	shield:SetPoint("RIGHT", -10, 0)
+	-- The shield: the window's 64 square at -6, 0, the art 6 down inside it; the points in its middle, the
+	-- date under it (DateCompleted: its top 6 up into the square's bottom).
+	local shieldHolder = CreateFrame("Frame", nil, row)
+	shieldHolder:SetSize(64, 64)
+	shieldHolder:SetPoint("TOPRIGHT", -6, 0)
+	local shield = shieldHolder:CreateTexture(nil, "ARTWORK", nil, 1)
+	shield:SetPoint("TOP", 0, -6)
 	row.Shield = shield
-	local shieldText = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	shieldText:SetPoint("CENTER", shield, "CENTER", 0, 4)
+	local shieldText = shieldHolder:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	shieldText:SetPoint("CENTER", shield, "CENTER", 0, 2)
 	row.ShieldText = shieldText
-	local shieldSub = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	local shieldSub = shieldHolder:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	shieldSub:SetPoint("TOP", shieldText, "BOTTOM", 0, 0)
 	row.ShieldSubText = shieldSub
-	-- The date: low on the right, over the shield's foot, as the window shows it.
-	local date = row:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-	date:SetPoint("BOTTOM", shield, "BOTTOM", 0, 2)
+	local date = shieldHolder:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	date:SetSize(100, 14)
+	date:SetPoint("TOP", shieldHolder, "BOTTOM", -2, 6)
 	row.Date = date
 
-	local name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	name:SetPoint("TOP", titleBar, "TOP", 0, -5)
-	name:SetPoint("LEFT", icon, "RIGHT", 10, 0)
-	name:SetPoint("RIGHT", shield, "LEFT", -10, 0)
+	-- The name in the title band; the description 30 from the top, between the icon and the shield.
+	local name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightMedium")
+	name:SetPoint("TOP", titleBar, "TOP", 0, -2)
+	name:SetPoint("LEFT", iconHolder, "RIGHT", 10, 0)
+	name:SetPoint("RIGHT", shieldHolder, "LEFT", -10, 0)
 	name:SetWordWrap(false)
 	row.Name = name
 	local description = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	description:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -6)
-	description:SetPoint("TOPRIGHT", name, "BOTTOMRIGHT", 0, -6)
-	description:SetWordWrap(false)
+	description:SetPoint("TOP", 0, -30)
+	description:SetPoint("LEFT", iconHolder, "RIGHT", 10, 0)
+	description:SetPoint("RIGHT", shieldHolder, "LEFT", -10, 0)
+	description:SetWordWrap(true)
+	description:SetMaxLines(2)
 	row.Description = description
 	local progress = CreateSmallBar(row)
 	progress:SetPoint("TOP", description, "BOTTOM", 0, -3)

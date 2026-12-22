@@ -747,8 +747,7 @@ do
 	local sw, sh
 	row.Shield.SetSize = function(_, w, h) sw, sh = w, h end
 	row:SetShieldAtlas("ui-achievement-shield-1", 63, 56)
-	check(sh == 48 and math.abs(sw - 48 * 63 / 56) < 0.01,
-		"the shield fills the row's height (60, 6 clear above and below), in its own shape")
+	check(sw == 63 and sh == 56 and row.rowHeight == 84, "the window's row: 84 tall, the shield at its own size")
 	local entered, left
 	row.onEnter, row.onLeave = function() entered = true end, function() left = true end
 	row.scripts.OnEnter(row)
