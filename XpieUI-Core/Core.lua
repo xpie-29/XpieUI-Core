@@ -11,6 +11,9 @@ local DEFAULTS = {
 	-- face: "default" (the game's own font for each role) or a key from Style:GetFaces().
 	-- sizeOffset: added to every role's size, Style.SIZE_OFFSET_MIN..MAX.
 	font = { face = "default", sizeOffset = 0 },
+	-- Where XpieUI toasts show, by kind ("item", "achievement"): { x, y }, or none for the game's own toast
+	-- stack (Notify v4).
+	toasts = {},
 }
 
 local Core = XpieUI:NewAddon("core", {

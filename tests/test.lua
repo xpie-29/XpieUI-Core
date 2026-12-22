@@ -657,7 +657,7 @@ do
 	check(#H.toasts == 2 and H.alerts[#H.alerts] == "No toasts here", "without the alert system: a notice instead")
 	AlertFrame = alertFrame
 
-	Notify = XpieUI:Lib("Notify", 3)
+	Notify = XpieUI:Lib("Notify", 4)
 	H.toasts, H.sounds = {}, {}
 	local loads = 0
 	AchievementFrame_LoadUI = function() loads = loads + 1; AchievementFrame = {} end
@@ -675,6 +675,49 @@ do
 	Notify.AchievementToast({ title = "Rank reached", name = "Deckhand" })
 	check(#H.toasts == 2 and H.alerts[#H.alerts] == "Rank reached: Deckhand", "without the alert system: a notice")
 	AlertFrame = alertFrame
+end
+
+-- Toast positions (Notify v4) ------------------------------------------------------------------------------
+do
+	local Notify = XpieUI:Lib("Notify", 4)
+	XpieUI_CoreDB = XpieUI_CoreDB or {}
+	XpieUI_CoreDB.toasts = nil
+	H.toasts = {}
+	Notify.ItemToast(6303, "New personal best: 1.00 lb")
+	Notify.AchievementToast({ title = "Rank reached", name = "Angler" })
+	check(H.toasts[1].holder == AlertFrame and H.toasts[2].holder == AlertFrame, "unmoved: in the game's own toast stack")
+
+	-- Unlocked: a draggable sample of each kind; letting go saves its spot.
+	Notify.SetToastsUnlocked(true, { item = { item = 6303, label = "Added to your journal" },
+		achievement = { title = "Rank reached", name = "Greenhorn" } })
+	check(Notify.AreToastsUnlocked(), "unlocked")
+	local movers = {}
+	for _, frame in ipairs(H.frames) do
+		if rawget(frame, "kind") then movers[frame.kind] = frame end
+	end
+	check(movers.item and movers.item.shown and movers.achievement and movers.achievement.shown, "both samples shown to drag")
+	local mover = movers.achievement
+	mover.GetCenter = function() return 812, 600 end
+	mover.GetBottom = function() return 550 end
+	UIParent.GetWidth = function() return 1600 end
+	mover.scripts.OnDragStop(mover)
+	check(XpieUI_CoreDB.toasts.achievement and XpieUI_CoreDB.toasts.achievement.x == 12 and XpieUI_CoreDB.toasts.achievement.y == 550,
+		"dropped: its spot saved (from the bottom middle of the screen)")
+	Notify.SetToastsUnlocked(false)
+	check(not Notify.AreToastsUnlocked() and not mover.shown and not movers.item.shown, "locking hides the samples")
+
+	-- Moved: that kind shows in a holder of its own; the other stays with the game's toasts.
+	H.toasts = {}
+	Notify.AchievementToast({ title = "Rank reached", name = "Seasoned Angler" })
+	Notify.ItemToast(6303, "New personal best: 1.20 lb")
+	local achievement, item = H.toasts[1], H.toasts[2]
+	check(achievement.holder ~= AlertFrame and achievement.holder.OnLoad and item.holder == AlertFrame,
+		"moved: its own holder; the other kind unchanged")
+	Notify.ResetToastPositions()
+	H.toasts = {}
+	Notify.AchievementToast({ title = "Rank reached", name = "Angler" })
+	check(XpieUI_CoreDB.toasts.achievement == nil and H.toasts[1].holder == AlertFrame, "reset: back in the game's stack")
+	UIParent.GetWidth = nil
 end
 
 -- AchievementStyle --------------------------------------------------------------------------------------
