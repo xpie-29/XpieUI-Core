@@ -12,6 +12,12 @@
 --   Pins: XpieUI_MapViewPinTemplate (MapView.xml; AcquirePin needs an XML template), MapCanvasPinMixin with
 --   SetScalingLimits(1, 1, 1): the same size on screen at every zoom. Mouse: OnMouseEnter/OnMouseLeave/OnClick.
 --   The player's arrow: the game's GroupMembersDataProviderMixin (a UnitPositionFrame), party and raid hidden.
+--   Coordinates (Jeremy): the world map's own panel, WorldMapCoordsPanelTemplate (Blizzard_WorldMap, loaded at
+--   login), at its bottom left offset (68, 2). It shows the player's and the cursor's only when their options are
+--   on (Options > Interface: worldMapShowPlayerCoords, worldMapShowCursorCoords, coordsByTenths), in its own font
+--   and wording. Its OnUpdate asks its parent for GetMapID, IsCanvasMouseFocusOrPinFocus and
+--   GetNormalizedCursorPosition, which the canvas has: 0-1 on the map, so the same numbers at any size. Off the
+--   shown map, the player's line names the map you're on, as the world map's does.
 --   Never WorldMapFrame: only our own frame.
 --
 --   local MapView = XpieUI:Lib("MapView", 1)
@@ -26,6 +32,7 @@
 --   map:SetDimmed(on, text)       darkens the map, with a line of text in the middle (a locked zone)
 --   map:SetPlayerShown(on)        the player's arrow (only drawn when the player is on the shown map)
 --   map:GetPin(id)
+--   map.coords                    the coordinates panel (nil if the game has no such template)
 --   MapView.ZoomLevels(baseScale) the zoom scales for a fit scale (tests read it)
 local MapView = {}
 
@@ -33,6 +40,7 @@ local PIN_TEMPLATE = "XpieUI_MapViewPinTemplate"
 local PIN_LEVEL = "PIN_FRAME_LEVEL_XPIEUI_MAPVIEW"
 local ZOOM_STEP, MIN_STEP = 1.25, 0.01
 local PULSE_SCALE = 1.3
+local COORDS_TEMPLATE = "WorldMapCoordsPanelTemplate"
 
 function MapView.ZoomLevels(baseScale)
 	local levels = { baseScale }
@@ -274,6 +282,14 @@ function MapView:Create(parent, opts)
 	text:SetPoint("CENTER")
 	dim:Hide()
 	view.dim, view.dimText = dim, text
+
+	-- Coordinates, under the dimming (a locked map darkens them too).
+	if C_XMLUtil and C_XMLUtil.GetTemplateInfo and C_XMLUtil.GetTemplateInfo(COORDS_TEMPLATE) then
+		local coords = CreateFrame("Frame", nil, frame, COORDS_TEMPLATE)
+		coords:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 68, 2)
+		coords:SetFrameLevel(frame:GetFrameLevel() + 2500)
+		view.coords = coords
+	end
 
 	-- The canvas lays its zoom out again when its size changes (MapCanvasMixin:OnFrameSizeChanged).
 	frame:HookScript("OnSizeChanged", function(self)

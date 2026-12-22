@@ -479,6 +479,9 @@ _G.ScrollBoxConstants = { UpdateQueued = false, UpdateImmediately = true, NoScro
 H.atlasInfo = {}
 _G.C_Texture = { GetAtlasInfo = function(name) return H.atlasInfo[name] end }
 _G.ButtonFrameTemplate_HideButtonBar = noop
+-- H.templateInfo[name]: what C_XMLUtil.GetTemplateInfo returns (nil: the game has no such template).
+H.templateInfo = {}
+_G.C_XMLUtil = { GetTemplateInfo = function(name) return H.templateInfo[name] end }
 -- Fonts: font objects keep their file, size and flags. H.fonts[name] records the last SetFont size of
 -- a named font object.
 H.fonts = {}
