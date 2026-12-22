@@ -31,5 +31,6 @@ UI\RankBar.lua
 UI\ProfessionTab.lua
 UI\GuideCard.lua
 UI\StandingBar.lua
+UI\AchievementStyle.lua
 
 Core.lua

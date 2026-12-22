@@ -77,6 +77,10 @@ local function NewFrame(_, name, parent, template)
 		if self.hooks.OnHide then self.hooks.OnHide(self) end
 	end
 	function f:IsShown() return self.shown end
+	-- As in game: OnShow / OnHide run only when it actually changes.
+	function f:SetShown(v)
+		if v and not self.shown then self:Show() elseif not v and self.shown ~= false then self:Hide() end
+	end
 	function f:IsVisible() return self.shown end
 	-- Check buttons: .checked, set by SetChecked or by a test before calling OnClick.
 	function f:SetChecked(v) self.checked = v end

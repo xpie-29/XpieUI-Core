@@ -671,6 +671,32 @@ do
 	AlertFrame = alertFrame
 end
 
+-- AchievementStyle --------------------------------------------------------------------------------------
+do
+	local AS = XpieUI:Lib("AchievementStyle", 1)
+	local parent = CreateFrame("Frame")
+	local panel = AS:CreatePanel(parent)
+	check(panel.Content and panel.Border and panel.Background, "AchievementStyle: a panel with wood border and parchment")
+	local header = AS:CreateHeader(panel.Content, "Titles")
+	header.Right:SetText("3 / 6 earned")
+	check(header.Title.text == "Titles" and header.Right.text == "3 / 6 earned", "a header band with its title and a count")
+	local bar = AS:CreateBar(panel.Content, 40)
+	bar:SetProgress(3450, 16000)
+	bar.Label:SetText("Trophy Angler II")
+	check(bar.value == 3450 and bar.max == 16000 and bar.Label.text == "Trophy Angler II", "the summary bar, any height")
+	local row = AS:CreateRow(panel.Content)
+	check(row.earned and row.shieldAtlas == "ui-achievement-shield-nopoints", "a row starts earned, with the no-points shield")
+	row:SetEarned(false)
+	check(not row.earned and row.shieldAtlas == "ui-achievement-shield-nopoints-desaturated", "not earned: the desaturated look")
+	row:SetProgress(7, 10)
+	check(row.Progress.shown and row.Progress.value == 7 and row.Progress.Text.text == "7 / 10", "its small progress bar")
+	row:SetProgress(nil)
+	check(not row.Progress.shown, "hidden when not wanted")
+	row:SetShieldAtlas("ui-achievement-shield-1", 63, 56)
+	row:SetEarned(true)
+	check(row.shieldAtlas == "ui-achievement-shield-1", "another shield keeps its atlas")
+end
+
 -- StandingBar ---------------------------------------------------------------------------------------------
 do
 	local StandingBar = XpieUI:Lib("StandingBar", 1)
