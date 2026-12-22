@@ -187,7 +187,13 @@ function H.Press(button)
 	if button.hooks.PreClick then button.hooks.PreClick(button, "LeftButton", true) end
 	if button.hooks.PreClick then button.hooks.PreClick(button, "LeftButton", false) end
 end
-_G.ITEM_QUALITY_COLORS = { [1] = { hex = "|cffffffff" } }
+-- Item quality colors and names (Common .. Legendary), as the game defines them.
+_G.ITEM_QUALITY_COLORS = {
+	[0] = { hex = "|cff9d9d9d" }, [1] = { hex = "|cffffffff" }, [2] = { hex = "|cff1eff00" },
+	[3] = { hex = "|cff0070dd" }, [4] = { hex = "|cffa335ee" }, [5] = { hex = "|cffff8000" },
+}
+_G.ITEM_QUALITY0_DESC, _G.ITEM_QUALITY1_DESC, _G.ITEM_QUALITY2_DESC = "Poor", "Common", "Uncommon"
+_G.ITEM_QUALITY3_DESC, _G.ITEM_QUALITY4_DESC, _G.ITEM_QUALITY5_DESC = "Rare", "Epic", "Legendary"
 _G.C_Timer = {
 	After = function(_, fn) H.timers[#H.timers + 1] = fn end,
 	NewTicker = function(interval, fn)
