@@ -71,9 +71,12 @@ local function SavedPosition(kind)
 	return type(pos) == "table" and tonumber(pos.x) and tonumber(pos.y) and pos or nil
 end
 
+-- The game's queue puts its first toast 10 above its holder's top (AlertFrameQueueMixin:AdjustAnchors), so the
+-- holder's top sits 10 below the saved spot.
+local TOAST_GAP = 10
 local function PlaceHolder(holder, pos)
 	holder:ClearAllPoints()
-	holder:SetPoint("BOTTOM", UIParent, "BOTTOM", pos.x, pos.y)
+	holder:SetPoint("TOP", UIParent, "BOTTOM", pos.x, pos.y - TOAST_GAP)
 end
 
 -- Our holder for a kind, at its saved spot. The game's mixin enables a container after VARIABLES_LOADED,
@@ -177,9 +180,13 @@ function Notify.AchievementToast(info)
 	queue:AddAlert(info)
 end
 
--- Moving toasts (v4). Unlocked: a sample of each kind (the real template, set up with sample text) stands
--- where that kind shows, and can be dragged there; letting go saves the spot. Locking hides the samples.
--- Not saved: every session starts locked.
+-- Moving toasts (v4.1). Unlocked: a picture of each kind stands where its first toast shows, and can be dragged;
+-- letting go saves the spot. Locking, or closing Options, puts them away. Not saved: every session starts
+-- locked.
+-- The pictures are drawn from the toasts' own art (AlertFrameSystems.xml, 12.1.7: LootWonAlertFrameTemplate,
+-- AchievementAlertFrameTemplate), not made from the templates: a template frame made outside the game's
+-- queue ignores the parent it's given, so it stayed on screen, out of place (seen in game 2026-12-22).
+-- Hovering or dragging one lights it with its toast's own glow.
 --   Notify.SetToastsUnlocked(unlocked, samples)  samples: { item = { item, label },
 --                                                 achievement = { title, name, icon } } (the addon's words)
 --   Notify.AreToastsUnlocked()
@@ -187,20 +194,20 @@ end
 local movers = {}
 local unlocked = false
 
--- Where a kind shows now, as { x, y } from the bottom middle of the screen: its saved spot, or the game's
--- stack (the bottom of AlertFrame; the achievement sample a toast's height above the item one).
+-- Where a kind's first toast shows now, as { x, y } (its bottom middle, from the bottom middle of the screen):
+-- its saved spot, or the game's stack (10 above AlertFrame; the achievement picture above the item one).
 local function CurrentPosition(kind)
 	local pos = SavedPosition(kind)
 	if pos then
 		return pos
 	end
-	local x, y = 0, 128
-	if AlertFrame and AlertFrame.GetBottom and AlertFrame:GetBottom() and AlertFrame.GetCenter then
+	local x, y = 0, 148
+	if AlertFrame and AlertFrame.GetTop and AlertFrame:GetTop() and AlertFrame.GetCenter then
 		local cx = AlertFrame:GetCenter()
-		x, y = (cx or 0) - (UIParent:GetWidth() or 0) / 2, AlertFrame:GetBottom()
+		x, y = (cx or 0) - (UIParent:GetWidth() or 0) / 2, AlertFrame:GetTop() + TOAST_GAP
 	end
-	if kind == "achievement" then
-		y = y + KINDS.item.height + 10
+	if kind == "achievement" and not SavedPosition("item") then
+		y = y + KINDS.item.height + TOAST_GAP
 	end
 	return { x = x, y = y }
 end
@@ -217,6 +224,71 @@ local function SaveMover(mover)
 	end
 end
 
+local function Text(mover, font, width, height, justify)
+	local text = mover:CreateFontString(nil, "ARTWORK", font)
+	text:SetSize(width, height)
+	if justify then
+		text:SetJustifyH(justify)
+	end
+	return text
+end
+
+-- The item toast's art: LootToast background, the item in its quality border, the label and the item's name.
+local function DrawItem(mover)
+	local bg = mover:CreateTexture(nil, "BACKGROUND")
+	bg:SetTexture("Interface\\LootFrame\\LootToast")
+	bg:SetTexCoord(0.28222656, 0.55175781, 0.578125, 0.953125)
+	bg:SetSize(276, 96)
+	bg:SetPoint("CENTER")
+	local icon = mover:CreateTexture(nil, "BORDER")
+	icon:SetSize(52, 52)
+	icon:SetPoint("TOPLEFT", 22, -23)
+	mover.Icon = icon
+	local border = mover:CreateTexture(nil, "ARTWORK")
+	border:SetTexture("Interface\\Common\\WhiteIconFrame")
+	border:SetAllPoints(icon)
+	mover.IconBorder = border
+	mover.Label = Text(mover, "GameFontNormal", 167, 16, "LEFT")
+	mover.Label:SetPoint("TOPLEFT", icon, "TOPRIGHT", 7, 0)
+	mover.ItemName = Text(mover, "GameFontNormalMed3", 167, 33, "LEFT")
+	mover.ItemName:SetPoint("TOPLEFT", icon, "TOPRIGHT", 10, -19)
+	local glow = mover:CreateTexture(nil, "OVERLAY")
+	glow:SetAtlas("loottoast-glow")
+	glow:SetBlendMode("ADD")
+	glow:SetSize(286, 109)
+	glow:SetPoint("CENTER")
+	return glow
+end
+
+-- The achievement popup's art, laid out as SetUpAchievementToast lays it out (no points shield).
+local function DrawAchievement(mover)
+	local bg = mover:CreateTexture(nil, "BACKGROUND")
+	bg:SetAtlas("ui-achievement-alert-background", true)
+	bg:SetPoint("CENTER")
+	local holder = CreateFrame("Frame", nil, mover)
+	holder:SetSize(78, 75)
+	holder:SetPoint("TOPLEFT", -4, -15)
+	local icon = holder:CreateTexture(nil, "ARTWORK")
+	icon:SetSize(52, 52)
+	icon:SetPoint("CENTER")
+	mover.Icon = icon
+	local overlay = holder:CreateTexture(nil, "OVERLAY")
+	overlay:SetAtlas("ui-achievement-iconframe", true)
+	overlay:SetPoint("CENTER", -1, 2)
+	mover.Unlocked = Text(mover, "GameFontBlackTiny", 200, 12)
+	mover.Unlocked:SetPoint("TOP", 27, -23)
+	mover.Name = Text(mover, "GameFontHighlight", 155, 36)
+	mover.Name:SetPoint("TOP", mover.Unlocked, "BOTTOM")
+	if mover.Name.SetMaxLines then
+		mover.Name:SetMaxLines(2)
+	end
+	local glow = mover:CreateTexture(nil, "OVERLAY")
+	glow:SetAtlas("ui-achievement-alert-glow-glow", true)
+	glow:SetBlendMode("ADD")
+	glow:SetPoint("CENTER")
+	return glow
+end
+
 local function Mover(kind)
 	local mover = movers[kind]
 	if mover then
@@ -231,56 +303,83 @@ local function Mover(kind)
 	mover:SetClampedToScreen(true)
 	mover:EnableMouse(true)
 	mover:RegisterForDrag("LeftButton")
-	mover:SetScript("OnDragStart", mover.StartMoving)
+	mover.Glow = (kind == "item" and DrawItem or DrawAchievement)(mover)
+	mover.Glow:SetAlpha(0.6)
+	mover.Glow:Hide()
+	mover:SetScript("OnEnter", function(self) self.Glow:Show() end)
+	mover:SetScript("OnLeave", function(self)
+		if not self.dragging then
+			self.Glow:Hide()
+		end
+	end)
+	mover:SetScript("OnDragStart", function(self)
+		self.dragging = true
+		self:StartMoving()
+	end)
 	mover:SetScript("OnDragStop", function(self)
+		self.dragging = nil
 		self:StopMovingOrSizing()
 		SaveMover(self)
+		if not self:IsMouseOver() then
+			self.Glow:Hide()
+		end
 	end)
-	-- The sample: the real template, mouse off (the mover takes the drag, the template's clicks never run).
-	local ok, sample = pcall(CreateFrame, "ContainedAlertFrame", nil, mover, def.template)
-	if ok and sample then
-		sample:SetAllPoints()
-		sample:EnableMouse(false)
-		mover.Sample = sample
-	end
-	-- A gold outline while it can be moved, like the game's Edit Mode selection.
-	local outline = CreateFrame("Frame", nil, mover, "TooltipBackdropTemplate")
-	outline:SetAllPoints()
-	outline:SetFrameLevel(mover:GetFrameLevel() + 20)
-	if outline.SetBackdropColor then
-		outline:SetBackdropColor(0, 0, 0, 0)
-		outline:SetBackdropBorderColor(1, 0.82, 0)
-	end
-	mover.Outline = outline
 	mover:Hide()
 	movers[kind] = mover
 	return mover
 end
 
-local function ShowMover(kind, sample)
-	local mover = Mover(kind)
-	local pos = CurrentPosition(kind)
+local function FillMover(mover, sample)
+	sample = sample or {}
+	if mover.kind == "item" then
+		local item = sample.item
+		mover.Icon:SetTexture(item and C_Item.GetItemIconByID(item) or 134400)
+		local name, _, quality = nil, nil, nil
+		if item then
+			name, _, quality = C_Item.GetItemInfo(item)
+		end
+		mover.ItemName:SetText(name or "")
+		local color = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+		if color and color.r then
+			mover.ItemName:SetTextColor(color.r, color.g, color.b)
+			mover.IconBorder:SetVertexColor(color.r, color.g, color.b)
+		end
+		mover.Label:SetText(sample.label or "")
+	else
+		mover.Icon:SetTexture(sample.icon or 134400)
+		mover.Unlocked:SetText(sample.title or "")
+		mover.Name:SetText(sample.name or "")
+	end
+end
+
+local function PlaceMover(mover)
+	local pos = CurrentPosition(mover.kind)
 	mover:ClearAllPoints()
 	mover:SetPoint("BOTTOM", UIParent, "BOTTOM", pos.x, pos.y)
-	if mover.Sample and sample then
-		if kind == "item" and LootWonAlertFrame_SetUp then
-			pcall(SetUpItemToast, mover.Sample, ItemLink(sample.item), sample.label)
-		elseif kind == "achievement" then
-			pcall(SetUpAchievementToast, mover.Sample, { title = sample.title, name = sample.name, icon = sample.icon })
-		end
-		mover.Sample:Show()
-		mover.Sample:SetAlpha(1)
+end
+
+-- Closing Options locks them: nothing is left on screen.
+local optionsHooked
+local function HookOptions()
+	if SettingsPanel and not optionsHooked then
+		optionsHooked = true
+		SettingsPanel:HookScript("OnHide", function()
+			if unlocked then
+				Notify.SetToastsUnlocked(false)
+			end
+		end)
 	end
-	mover:Show()
 end
 
 function Notify.SetToastsUnlocked(on, samples)
 	unlocked = on and true or false
-	samples = samples or {}
 	if unlocked then
-		LoadAchievementUI()
+		HookOptions()
 		for kind in pairs(KINDS) do
-			ShowMover(kind, samples[kind])
+			local mover = Mover(kind)
+			FillMover(mover, samples and samples[kind])
+			PlaceMover(mover)
+			mover:Show()
 		end
 	else
 		for _, mover in pairs(movers) do
@@ -298,12 +397,8 @@ function Notify.ResetToastPositions()
 	if saved then
 		saved.item, saved.achievement = nil, nil
 	end
-	if unlocked then
-		for kind, mover in pairs(movers) do
-			local pos = CurrentPosition(kind)
-			mover:ClearAllPoints()
-			mover:SetPoint("BOTTOM", UIParent, "BOTTOM", pos.x, pos.y)
-		end
+	for _, mover in pairs(movers) do
+		PlaceMover(mover)
 	end
 end
 
