@@ -503,6 +503,8 @@ do
 	check(lake.frame.Label.text == "Crystal Lake" and H.treeRows[4].frame.Label.color[1] == 0.5, "leaf text; grey leaves")
 	check(H.treeRows[4].frame.Mark.text == "-" and H.treeRows[4].frame.Mark.color[1] == 0.5 and lake.frame.Mark.text == "",
 		"a leaf's mark in the icon's place, in its color")
+	tree:ScrollToID(37)
+	check(tree.scrollBox.scrolledTo and tree.scrollBox.scrolledTo:GetData().id == 37, "ScrollToID scrolls to that row")
 	-- Opening a header: its rows show, and the caller hears it (to remember it).
 	loch.frame.scripts.OnClick(loch.frame, "LeftButton")
 	check(Rows():find("Loch Modan,Loch Modan Lake,Kalimdor", 1, true) and toggled[1] == "48=false" and clicked[1] == 48,

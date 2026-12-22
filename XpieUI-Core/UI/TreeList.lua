@@ -281,7 +281,8 @@ end
 function TreeMixin:ScrollToID(id)
 	local treeNode = self.treeNodes and self.treeNodes[id]
 	if treeNode and self.scrollBox.ScrollToElementData then
-		self.scrollBox:ScrollToElementData(treeNode, ScrollBoxConstants.AlignCenter, ScrollBoxConstants.NoScrollInterpolation)
+		-- (elementData, alignment, offset, noInterpolation): ScrollBoxListMixin, 12.1.7.
+		self.scrollBox:ScrollToElementData(treeNode, ScrollBoxConstants.AlignCenter, 0, ScrollBoxConstants.NoScrollInterpolation)
 	end
 end
 
