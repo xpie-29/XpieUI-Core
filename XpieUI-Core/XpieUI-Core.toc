@@ -33,5 +33,7 @@ UI\GuideCard.lua
 UI\StandingBar.lua
 UI\AchievementStyle.lua
 UI\TreeList.lua
+UI\MapView.lua
+UI\MapView.xml
 
 Core.lua

@@ -158,7 +158,10 @@ _G.CreateFrame = NewFrame
 _G.UIParent = {}
 _G.time = function() return H.clock end
 _G.GetTime = function() return H.gtime end
-_G.C_AddOns = { GetAddOnMetadata = function() return "@project-version@" end }
+_G.C_AddOns = { GetAddOnMetadata = function() return "@project-version@" end,
+	-- H.loadedOnDemand: the Blizzard addons asked for, in order.
+	LoadAddOn = function(name) table.insert(H.loadedOnDemand, name); return true end }
+H.loadedOnDemand = {}
 _G.C_Spell = { GetSpellName = function(id) return (id == 131474 or id == 131476 or id == 999) and "Fishing" or "Other" end }
 _G.C_Map = {
 	GetBestMapForUnit = function() return H.map end,
@@ -551,6 +554,52 @@ _G.Mixin = _G.Mixin or function(object, ...)
 	end
 	return object
 end
+_G.CreateFromMixins = _G.CreateFromMixins or function(...) return Mixin({}, ...) end
+-- The game's map canvas (Blizzard_MapCanvas), enough for MapView: H.mapCanvas is the last canvas made; its
+-- .mapID, .providers, .pins (acquired, in order), .pannedTo ({ x, y }). Pins are fake frames with the pin
+-- template's mixin, OnLoad and OnAcquired run as AcquirePin does.
+_G.MapCanvasMixin = {
+	OnLoad = function(self)
+		self.providers, self.pins = {}, {}
+		self.levels = { AddFrameLevel = noop }
+		H.mapCanvas = self
+	end,
+	OnUpdate = noop, OnShow = noop, OnHide = noop, OnEvent = noop,
+	SetShouldZoomInOnClick = noop, SetShouldPanOnClick = noop, SetShouldNavigateOnClick = noop,
+	SetShouldZoomInstantly = noop, OnFrameSizeChanged = noop,
+	GetPinFrameLevelsManager = function(self) return self.levels end,
+	SetMapID = function(self, mapID) self.mapID = mapID end,
+	AddDataProvider = function(self, provider)
+		table.insert(self.providers, provider)
+		provider:OnAdded(self)
+	end,
+	AcquirePin = function(self, template, ...)
+		local pin = NewFrame(nil, nil, self, template)
+		Mixin(pin, _G[template:gsub("Template$", "Mixin")] or {})
+		pin:OnLoad()
+		pin:OnAcquired(...)
+		table.insert(self.pins, pin)
+		return pin
+	end,
+	RemoveAllPinsByTemplate = function(self) self.pins = {} end,
+	PanTo = function(self, x, y) self.pannedTo = { x, y } end,
+}
+_G.MapCanvasDataProviderMixin = {
+	OnAdded = function(self, map) self.owningMap = map end,
+	GetMap = function(self) return self.owningMap end,
+	RefreshAllData = noop, RemoveAllData = noop,
+}
+_G.MapCanvasPinMixin = {
+	SetScalingLimits = noop, UseFrameLevelType = noop,
+	SetPosition = function(self, x, y) self.x, self.y = x, y end,
+}
+-- The player's arrow provider: .sizes[unit] = pin size.
+_G.GroupMembersDataProviderMixin = CreateFromMixins(MapCanvasDataProviderMixin, {
+	SetUnitPinSize = function(self, unit, size)
+		self.sizes = rawget(self, "sizes") or {}
+		self.sizes[unit] = size
+	end,
+})
 _G.LootWonAlertFrame_SetUp = function(frame, link)
 	frame.item = link
 	frame.Label:SetText("You received")
@@ -725,7 +774,10 @@ function H.LoadAddon(dir, name)
 	name = name or dir:gsub("[/\\]+$", ""):match("([^/\\]+)$")
 	local ns = {}
 	for _, f in ipairs(H.ReadToc(dir .. "/" .. name .. ".toc")) do
-		assert(loadfile(dir .. "/" .. f))(name, ns)
+		-- XML files are the game's to read; the harness has no XML (fakes stand in for their templates).
+		if not f:find("%.xml$") then
+			assert(loadfile(dir .. "/" .. f))(name, ns)
+		end
 	end
 	H.ns[name] = ns
 	H.loadedAddons[name] = true

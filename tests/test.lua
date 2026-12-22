@@ -526,6 +526,50 @@ do
 	check(Rows():find(",Kalimdor$") and not Rows():find("Durotar", 1, true), "clearing the search: headers as they were")
 end
 
+-- MapView -------------------------------------------------------------------------------------------------
+do
+	local MapView = XpieUI:Lib("MapView", 1)
+	local function Near(a, b) return math.abs(a - b) < 0.001 end
+	local levels = MapView.ZoomLevels(0.62)
+	check(#levels == 4 and levels[1] == 0.62 and Near(levels[2], 0.775) and Near(levels[3], 0.969) and levels[4] == 1,
+		"zoom: from fit up by 1.25x to the art's own size (0.62, 0.78, 0.97, 1)")
+	check(#MapView.ZoomLevels(1.2) == 1 and MapView.ZoomLevels(1.2)[1] == 1.2, "a map that fits at full size: one level")
+	levels = MapView.ZoomLevels(0.79)
+	check(levels[#levels] == 1 and levels[#levels - 1] < 0.99, "the last step before 1 is never a hair below it")
+	local entered, clicked = {}, {}
+	local map = MapView:Create(CreateFrame("Frame"), {
+		onPinEnter = function(_, data) entered[#entered + 1] = data.id end,
+		onPinClick = function(_, data) clicked[#clicked + 1] = data.id end,
+	})
+	local canvas = H.mapCanvas
+	check(canvas == map.frame and canvas.ScrollContainer.template == "MapCanvasFrameScrollContainerTemplate"
+		and canvas.ScrollContainer.CreateZoomLevels ~= nil, "the game's canvas on our frame, with our zoom levels")
+	check(H.loadedOnDemand[1] == "Blizzard_MapCanvas" and H.loadedOnDemand[2] == "Blizzard_SharedMapDataProviders",
+		"the map code loads on demand")
+	check(map.players.sizes.party == 0 and map.players.sizes.raid == 0, "the player's arrow only, no group members")
+	map:SetPlayerShown(false)
+	check(map.players.sizes.player == 0, "the arrow can hide")
+	map:SetPlayerShown(true)
+	check(map.players.sizes.player == 27, "and show at the game's size")
+	map:SetMapID(37)
+	map:SetPins({ { id = "a18", x = 0.54, y = 0.48, ring = "ring", icon = "check" }, { id = "n3", x = 0.83, y = 0.62 },
+		{ id = "none" } })
+	check(#canvas.pins == 2 and canvas.mapID == 37, "a pin per placed area; none without a position")
+	local pin = map:GetPin("a18")
+	check(pin.x == 0.54 and pin.y == 0.48 and pin.data.ring == "ring", "a pin at its place on the map")
+	pin:OnMouseEnter()
+	pin:OnClick("LeftButton")
+	check(entered[1] == "a18" and clicked[1] == "a18", "pin hover and click reach the caller")
+	map:SetPulse("a18")
+	check(map.pulse == "a18", "a pulsing pin")
+	map:SetPins({ { id = "a18", x = 0.5, y = 0.5 } })
+	check(#canvas.pins == 1 and map:GetPin("n3") == nil, "new pins replace the old")
+	map:SetDimmed(true, "Visit Elwynn Forest to unlock its fishing areas")
+	check(map.dim.shown and map.dimText.text == "Visit Elwynn Forest to unlock its fishing areas", "a dimmed map with its line")
+	map:SetDimmed(false)
+	check(not map.dim.shown, "and clear again")
+end
+
 -- CollectionGrid: grid -----------------------------------------------------------------------------------
 local entered, clicked
 local grid = CollectionGrid:CreateGrid(CreateFrame("Frame"), { columns = 3, cellWidth = 206, cellHeight = 50,
