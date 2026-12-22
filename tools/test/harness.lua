@@ -33,8 +33,14 @@ H.FISHING_TOOL_SLOT = 28
 H.itemClass = { [6303] = { 7, 8 }, [6291] = { 7, 8 }, [45198] = { 15, 0 }, [41812] = { 7, 8 }, [2589] = { 7, 5 } }
 
 -- Fake maps: 469 New Tinkertown (micro) sits in 27 Dun Morogh (zone) in 13 Eastern Kingdoms.
+-- 947 Azeroth (world) holds the continents 13 Eastern Kingdoms, 12 Kalimdor and 948 The Maelstrom (207 Deepholm).
 H.maps = {
+	[947] = { mapType = 1, parentMapID = 946, name = "Azeroth" },
 	[13] = { mapType = 2, parentMapID = 947, name = "Eastern Kingdoms" },
+	[12] = { mapType = 2, parentMapID = 947, name = "Kalimdor" },
+	[948] = { mapType = 2, parentMapID = 947, name = "The Maelstrom" },
+	[207] = { mapType = 3, parentMapID = 948, name = "Deepholm" },
+	[1] = { mapType = 3, parentMapID = 12, name = "Durotar" },
 	[27] = { mapType = 3, parentMapID = 13, name = "Dun Morogh" },
 	[469] = { mapType = 5, parentMapID = 27, name = "New Tinkertown" },
 	[37] = { mapType = 3, parentMapID = 13, name = "Elwynn Forest" },
@@ -149,6 +155,13 @@ _G.C_Map = {
 		local m = H.maps[id]
 		return m and { mapID = id, mapType = m.mapType, parentMapID = m.parentMapID, name = m.name }
 	end,
+	-- H.mapPos = { x, y } (0-1 on any map asked), or nil: no position (instances)
+	GetPlayerMapPosition = function(_, unit)
+		local p = unit == "player" and H.mapPos
+		return p and { x = p[1], y = p[2], GetXY = function(v) return v.x, v.y end } or nil
+	end,
+	-- H.areas[areaID] = name (AreaTable, in the client's language)
+	GetAreaInfo = function(id) return H.areas[id] end,
 }
 _G.C_Item = {
 	GetItemInfoInstant = function(item)
@@ -169,6 +182,7 @@ _G.C_Item = {
 }
 -- Auto-lure fakes: H.bags[itemID] = count, H.equipped[slot] = itemID, H.cooldowns[itemID] = { start, duration }.
 H.bags, H.equipped, H.equippable, H.cooldowns = {}, {}, {}, {}
+H.areas = { [87] = "Crystal Lake", [69] = "Lakeshire" }
 H.quality, H.sellPrice = {}, {}
 -- The game's color picker: H.colorPicker is the info it was opened with; H.PickColor(r, g, b) picks.
 _G.ColorPickerFrame = {

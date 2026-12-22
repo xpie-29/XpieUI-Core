@@ -808,6 +808,11 @@ check(Map.GetZoneExpansion(13) == nil and Map.GetZoneExpansion(nil) == nil, "a c
 _G.EXPANSION_NAME1 = "The Burning Crusade"
 check(Map.ExpansionName(1) == "The Burning Crusade" and Map.ExpansionName(42) == "Expansion 42", "expansion names: the game's, or a fallback")
 _G.EXPANSION_NAME1 = nil
+check(Map.GetContinentMapID(469) == 13 and Map.GetContinentMapID(37) == 13, "continent: New Tinkertown and Elwynn are on Eastern Kingdoms")
+check(Map.GetContinentMapID(207) == 948 and Map.GetContinentMapID(1) == 12, "continent: Deepholm on The Maelstrom, Durotar on Kalimdor")
+check(Map.GetContinentMapID(13) == 13 and Map.GetContinentMapID(947) == nil and Map.GetContinentMapID(99999) == nil
+	and Map.GetContinentMapID(nil) == nil, "continent: a continent is its own; the world, unknown maps and nil have none")
+check(XpieUI:Lib("Map", 2) == Map, "Map 2")
 
 -- Professions -------------------------------------------------------------------------------------------
 local Professions = XpieUI:Lib("Professions", 1)
