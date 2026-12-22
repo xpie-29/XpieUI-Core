@@ -52,7 +52,8 @@ local function noop() end
 local CHILD_FIELDS = {}
 for _, k in ipairs({ "Name", "Left", "Right", "Middle", "Inset", "Icon", "Border", "Glow", "Highlight", "Selected",
 	"Sub", "Background", "Hover", "Count", "Status", "Text", "Stripe", "Bar", "resizeButton", "Extra", "searchBox", "filter",
-	"ExpansionDropdownButton", "ShowSkillLine", "Update" }) do
+	"ExpansionDropdownButton", "ShowSkillLine", "Update", "xuiHeader", "xuiLeaf", "Label", "Right", "Lit", "node",
+	"treeNode", "customClickHandler", "collapsedShown" }) do
 	CHILD_FIELDS[k] = true
 end
 local function NewFrame(_, name, parent, template)
@@ -133,6 +134,16 @@ local function NewFrame(_, name, parent, template)
 	if template == "ProfessionsRankBarTemplate" then
 		function f:Update(info) H.rankBarInfo = info end
 		f.ExpansionDropdownButton = NewFrame()
+	end
+	-- The game's list header (ListHeaderVisualTemplate, ListTemplates.xml): its title and collapse button.
+	-- f.titleColors[hovered] and f.collapsedShown are what it shows.
+	if template == "ListHeaderVisualTemplate" then
+		f.ButtonText = f:CreateFontString()
+		f.CollapseButton = NewFrame(nil, nil, f)
+		f.titleColors = {}
+		function f:SetHeaderText(text) self.ButtonText:SetText(text) end
+		function f:SetTitleColor(hovered, color) self.titleColors[hovered] = color end
+		function f:UpdateCollapsedState(collapsed) self.collapsedShown = collapsed end
 	end
 	H.frames[#H.frames + 1] = f
 	if name then _G[name] = f end -- named frames are globals, as in game
@@ -286,6 +297,81 @@ _G.CreateScrollBoxListGridView = function(stride, _, _, _, _, hSpacing, vSpacing
 	end
 	return setmetatable(view, { __index = function() return noop end })
 end
+-- Tree lists (TreeList): CreateTreeDataProvider nodes, and a tree view that lays out the open nodes, running the
+-- real factory and initializers and recycling frames per template like the list view. Collapsing a node lays
+-- the view out again, as the game's provider does. H.treeRows: { frame, node, data, depth, extent } of the last
+-- layout, top to bottom.
+local function NewTreeNode(provider, data, parent)
+	local node = { data = data, children = {}, parent = parent, collapsed = false, provider = provider }
+	function node:GetData() return self.data end
+	function node:Insert(childData)
+		local child = NewTreeNode(self.provider, childData, self)
+		table.insert(self.children, child)
+		return child
+	end
+	function node:GetDepth()
+		local depth, p = 0, self.parent
+		while p do depth, p = depth + 1, p.parent end
+		return depth
+	end
+	function node:IsCollapsed() return self.collapsed end
+	function node:SetCollapsed(collapsed)
+		self.collapsed = collapsed and true or false
+		self.provider:Invalidate()
+	end
+	function node:ToggleCollapsed() self:SetCollapsed(not self.collapsed) end
+	return node
+end
+_G.CreateTreeDataProvider = function()
+	local provider = { views = {} }
+	provider.root = NewTreeNode(provider, {}, nil)
+	function provider:GetRootNode() return self.root end
+	function provider:Insert(data) return self.root:Insert(data) end
+	function provider:Invalidate()
+		for view in pairs(self.views) do view:Layout() end
+	end
+	return provider
+end
+_G.CreateScrollBoxListTreeListView = function(indent)
+	local view, pools, used = { indent = indent or 10 }, {}, {}
+	function view:SetElementFactory(fn) self.factory = fn end
+	function view:SetElementExtentCalculator(fn) self.extent = fn end
+	function view:Layout()
+		for _, entry in ipairs(used) do
+			table.insert(pools[entry.template], entry.frame)
+		end
+		used = {}
+		H.treeRows = {}
+		local function Walk(parent)
+			for _, child in ipairs(parent.children) do
+				self.factory(function(template, init)
+					pools[template] = pools[template] or {}
+					local frame = table.remove(pools[template]) or NewFrame(nil, nil, nil, template)
+					init(frame, child)
+					used[#used + 1] = { template = template, frame = frame }
+					H.treeRows[#H.treeRows + 1] = { frame = frame, node = child, data = child:GetData(),
+						depth = child:GetDepth(), extent = self.extent and self.extent(#H.treeRows + 1, child) }
+				end, child)
+				if not child.collapsed then Walk(child) end
+			end
+		end
+		Walk(self.provider.root)
+	end
+	function view:SetDataProvider(provider)
+		local old = rawget(self, "provider")
+		if old then old.views[self] = nil end
+		self.provider = provider
+		provider.views[self] = true
+		self:Layout()
+	end
+	return setmetatable(view, { __index = function() return noop end })
+end
+-- The game's list header code (ListTemplates.lua): the click handler is all the tests need.
+_G.ListHeaderMixin = {
+	OnLoad = noop, OnEnter = noop, OnLeave = noop, OnMouseDown = noop, OnMouseUp = noop,
+	OnClick = function(self, button) if self.customClickHandler then self.customClickHandler(self, button) end end,
+	SetClickHandler = function(self, handler) self.customClickHandler = handler end,
+}
 _G.ScrollUtil = { InitScrollBoxListWithScrollBar = noop }
 -- hooksecurefunc(table, method, fn): fn runs after the method, with the same arguments.
 _G.hooksecurefunc = function(t, name, fn)
